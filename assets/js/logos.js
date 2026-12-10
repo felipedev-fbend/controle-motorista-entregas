@@ -15,9 +15,19 @@
       { value: "Posto de Combustível", label: "Posto", logoKey: "posto" },
       { value: "Restaurante / Lanchonete", label: "Restaurante", logoKey: "restaurante" },
       { value: "Oficina / Autopeças", label: "Oficina", logoKey: "oficina" },
-      { value: "Mercado / Conveniência", label: "Mercado", logoKey: "mercado" },
       { value: "Pedágio / Estacionamento", label: "Estacionamento", logoKey: "estacionamento" },
       { value: "Lava-Rápido", label: "Lava-Rápido", logoKey: "lavarapido" },
+      { value: "Parcela / Aluguel do Carro", label: "Parcela Carro", logoKey: "carro" },
+      { value: "Seguro / IPVA / Documentos", label: "Seguro / IPVA", logoKey: "seguro" },
+      { value: "Celular / Internet", label: "Celular", logoKey: "celular" },
+      { value: "Mercado / Supermercado", label: "Mercado", logoKey: "supermercado" },
+      { value: "Mercado / Conveniência", label: "Conveniência", logoKey: "mercado" },
+      { value: "Moradia / Contas da Casa", label: "Moradia", logoKey: "moradia" },
+      { value: "Saúde / Farmácia", label: "Saúde", logoKey: "saude" },
+      { value: "Lazer / Diversão", label: "Lazer", logoKey: "lazer" },
+      { value: "Educação / Cursos", label: "Educação", logoKey: "educacao" },
+      { value: "Vestuário / Pessoal", label: "Vestuário", logoKey: "vestuario" },
+      { value: "Outros Gastos", label: "Outros", logoKey: "outros" },
     ];
 
     function normalizarChaveLogo(categoria = "") {
@@ -31,7 +41,16 @@
       if (c.includes("posto") || c.includes("combust")) return "posto";
       if (c.includes("restaurante") || c.includes("lanche") || c.includes("almo")) return "restaurante";
       if (c.includes("oficina") || c.includes("peça") || c.includes("mecân")) return "oficina";
+      if (c.includes("carro") || c.includes("parcela") || c.includes("financiamento")) return "carro";
+      if (c.includes("seguro") || c.includes("ipva") || c.includes("licenciamento") || c.includes("documento")) return "seguro";
+      if (c.includes("celular") || c.includes("internet") || c.includes("recarga")) return "celular";
+      if (c.includes("supermercado") || c.includes("compras do mês")) return "supermercado";
       if (c.includes("mercado") || c.includes("conveni")) return "mercado";
+      if (c.includes("moradia") || c.includes("casa") || c.includes("aluguel") || c.includes("luz") || c.includes("água")) return "moradia";
+      if (c.includes("saúde") || c.includes("saude") || c.includes("farmácia") || c.includes("farmacia") || c.includes("médic")) return "saude";
+      if (c.includes("lazer") || c.includes("diversão") || c.includes("cinema")) return "lazer";
+      if (c.includes("educa") || c.includes("curso")) return "educacao";
+      if (c.includes("vestu") || c.includes("roupa") || c.includes("pessoal")) return "vestuario";
       if (c.includes("pedágio") || c.includes("estacion")) return "estacionamento";
       if (c.includes("lava")) return "lavarapido";
       return "outros";
@@ -120,6 +139,60 @@
           return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-label="Lava-Rápido">
             <rect width="24" height="24" rx="5" fill="#0d9488"/>
             <path d="M12 4.5C12 4.5 6.5 11 6.5 15a5.5 5.5 0 0 0 11 0C17.5 11 12 4.5 12 4.5Z" stroke="#ffffff" stroke-width="1.8" stroke-linejoin="round"/>
+          </svg>`;
+
+        case "carro":
+          return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-label="Parcela do Carro">
+            <rect width="24" height="24" rx="5" fill="#7c3aed"/>
+            <path d="M5 16v-3l1.6-4.2A1.5 1.5 0 0 1 8 8h8a1.5 1.5 0 0 1 1.4 1l1.6 4v3M5 16h14M5 16v2M19 16v2M5 13h14M8 13.5h.01M16 13.5h.01" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>`;
+
+        case "seguro":
+          return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-label="Seguro / IPVA">
+            <rect width="24" height="24" rx="5" fill="#4f46e5"/>
+            <path d="M12 4l7 3v5c0 4-3 6.5-7 8-4-1.5-7-4-7-8V7l7-3ZM9 12l2 2 4-4" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>`;
+
+        case "celular":
+          return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-label="Celular / Internet">
+            <rect width="24" height="24" rx="5" fill="#0891b2"/>
+            <path d="M8.5 4h7A1.5 1.5 0 0 1 17 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 18.5v-13A1.5 1.5 0 0 1 8.5 4ZM11 17h2" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>`;
+
+        case "supermercado":
+          return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-label="Supermercado">
+            <rect width="24" height="24" rx="5" fill="#1d4ed8"/>
+            <path d="M7 9h10l-1 9.5a1.5 1.5 0 0 1-1.5 1.5h-5A1.5 1.5 0 0 1 8 18.5L7 9ZM9.5 9V7.5a2.5 2.5 0 0 1 5 0V9" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>`;
+
+        case "moradia":
+          return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-label="Moradia">
+            <rect width="24" height="24" rx="5" fill="#b45309"/>
+            <path d="M4.5 11.5L12 5l7.5 6.5M6.5 10v9h11v-9M10 19v-5h4v5" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>`;
+
+        case "saude":
+          return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-label="Saúde">
+            <rect width="24" height="24" rx="5" fill="#e11d48"/>
+            <path d="M12 6v12M6 12h12" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>`;
+
+        case "lazer":
+          return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-label="Lazer">
+            <rect width="24" height="24" rx="5" fill="#db2777"/>
+            <path d="M12 4.5l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L4.8 9.8l5-.7L12 4.5Z" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>`;
+
+        case "educacao":
+          return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-label="Educação">
+            <rect width="24" height="24" rx="5" fill="#9333ea"/>
+            <path d="M3.5 9.5L12 5.5l8.5 4-8.5 4-8.5-4ZM7 11.3v3.9c0 1.2 2.2 2.3 5 2.3s5-1.1 5-2.3v-3.9M20.5 9.5V14" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>`;
+
+        case "vestuario":
+          return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-label="Vestuário">
+            <rect width="24" height="24" rx="5" fill="#a16207"/>
+            <path d="M9 4.5L5 6.5 3.5 10.5l3 1.2V19.5h11v-7.8l3-1.2L19 6.5l-4-2c-.4 1.4-1.6 2.2-3 2.2S9.4 5.9 9 4.5Z" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>`;
 
         default:
