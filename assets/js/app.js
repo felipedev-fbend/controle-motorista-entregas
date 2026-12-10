@@ -1,0 +1,830 @@
+    // =========================================================================
+    // ESTADO EM MEMÓRIA (SEM LOCALSTORAGE PARA DADOS FINANCEIROS)
+    // =========================================================================
+    let state = {
+      items: [],
+      formType: "Ganho",
+      selectedCategory: "Uber",
+      filterType: "Todos",
+      periodFilter: "mes",
+      isDark: readPref(PREFS_KEYS.theme, "dark") !== "light",
+      scriptUrl: readPref(PREFS_KEYS.scriptUrl, "") || DEFAULT_WEB_APP_URL,
+      isSyncing: false,
+      lastSync: null,
+    };
+
+    let charts = {
+      cashflow: null,
+      origin: null,
+      establishment: null,
+    };
+
+    // =========================================================================
+    // TEMA BLACK & WHITE
+    // =========================================================================
+    function applyTheme(dark) {
+      state.isDark = Boolean(dark);
+      writePref(PREFS_KEYS.theme, state.isDark ? "dark" : "light");
+      const htmlEl = document.documentElement;
+      if (state.isDark) {
+        htmlEl.classList.add("dark");
+      } else {
+        htmlEl.classList.remove("dark");
+      }
+
+      document.getElementById("themeLabel").textContent = state.isDark ? "White" : "Black";
+      document.getElementById("themeIconWrap").innerHTML = state.isDark
+        ? `<svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>`
+        : `<svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`;
+
+      renderCharts();
+    }
+
+    function toggleTheme() {
+      applyTheme(!state.isDark);
+    }
+
+
+    // =========================================================================
+    // FORMULÁRIO PRINCIPAL
+    // =========================================================================
+    function setFormType(type) {
+      state.formType = type;
+      const isGanho = type === "Ganho";
+
+      const btnGanho = document.getElementById("btnTypeGanho");
+      const btnGasto = document.getElementById("btnTypeGasto");
+
+      if (isGanho) {
+        btnGanho.className = "flex items-center justify-center gap-2 rounded-md py-2 text-xs font-semibold transition-all bg-emerald-600 text-white shadow-sm";
+        btnGasto.className = "flex items-center justify-center gap-2 rounded-md py-2 text-xs font-semibold transition-all text-[var(--text-secondary)] hover:text-[var(--text-primary)]";
+        state.selectedCategory = GANHO_ORIGENS[0].value;
+      } else {
+        btnGasto.className = "flex items-center justify-center gap-2 rounded-md py-2 text-xs font-semibold transition-all bg-red-600 text-white shadow-sm";
+        btnGanho.className = "flex items-center justify-center gap-2 rounded-md py-2 text-xs font-semibold transition-all text-[var(--text-secondary)] hover:text-[var(--text-primary)]";
+        state.selectedCategory = GASTO_ESTABELECIMENTOS[0].value;
+      }
+
+      document.getElementById("categoryLabel").textContent = isGanho ? "Origem do Ganho" : "Tipo de Estabelecimento";
+      document.getElementById("descLabel").textContent = isGanho ? "Descrição da Rota / Corrida" : "O que comprou";
+      document.getElementById("descInput").placeholder = isGanho
+        ? "Ex.: Rota Zona Oeste / Corrida Centro"
+        : "Ex.: Gasolina, almoço, troca de óleo, água...";
+      document.getElementById("quickChipsBox").classList.toggle("hidden", isGanho);
+
+      const submitBtn = document.getElementById("submitBtn");
+      const submitBtnText = document.getElementById("submitBtnText");
+      if (isGanho) {
+        submitBtn.className = "mt-2 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60";
+        submitBtnText.textContent = "Registrar Ganho na Planilha";
+      } else {
+        submitBtn.className = "mt-2 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-60";
+        submitBtnText.textContent = "Registrar Gasto na Planilha";
+      }
+
+      renderCategoryButtons();
+      updateActiveBadge();
+    }
+
+    function renderCategoryButtons() {
+      const list = state.formType === "Ganho" ? GANHO_ORIGENS : GASTO_ESTABELECIMENTOS;
+      const grid = document.getElementById("categoryGrid");
+      const select = document.getElementById("categorySelect");
+
+      select.innerHTML = list.map(item => `<option value="${item.value}">${item.label}</option>`).join("");
+      select.value = state.selectedCategory;
+
+      grid.innerHTML = list.map(item => {
+        const selected = item.value === state.selectedCategory;
+        const activeRing = state.formType === "Ganho"
+          ? "border-emerald-500 bg-emerald-500/10 text-[var(--text-primary)]"
+          : "border-red-500 bg-red-500/10 text-[var(--text-primary)]";
+
+        return `
+          <button type="button" onclick="selectCategory('${item.value.replace(/'/g, "\\'")}')"
+            class="flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs font-medium transition-all ${
+              selected
+                ? activeRing
+                : "border-[var(--border-color)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            }">
+            <span class="shrink-0">${obterLogoSVG(item.logoKey, 18)}</span>
+            <span class="truncate">${item.label}</span>
+          </button>
+        `;
+      }).join("");
+    }
+
+    function selectCategory(val) {
+      state.selectedCategory = val;
+      document.getElementById("categorySelect").value = val;
+      renderCategoryButtons();
+      updateActiveBadge();
+    }
+
+    function applyQuickExpense(establishment, itemDesc) {
+      if (state.formType !== "Gasto") setFormType("Gasto");
+      selectCategory(establishment);
+      document.getElementById("descInput").value = itemDesc;
+      document.getElementById("amountInput").focus();
+    }
+
+    function updateActiveBadge() {
+      const badge = document.getElementById("activeBadge");
+      const isGanho = state.formType === "Ganho";
+      badge.className = isGanho
+        ? "inline-flex items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-500"
+        : "inline-flex items-center gap-1.5 rounded-md border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-xs font-medium text-red-500";
+      document.getElementById("activeBadgeIcon").innerHTML = obterLogoSVG(state.selectedCategory, 14);
+      document.getElementById("activeBadgeText").textContent = `${state.formType} · ${state.selectedCategory}`;
+    }
+
+    // =========================================================================
+    // INTEGRAÇÃO COM GOOGLE PLANILHAS (FONTE DE VERDADE)
+    // =========================================================================
+    function setStatus(message, tone = "neutral") {
+      const bar = document.getElementById("statusBar");
+      const dot = document.getElementById("statusDot");
+      const text = document.getElementById("statusText");
+      const syncLbl = document.getElementById("lastSyncText");
+
+      bar.classList.remove("hidden");
+      bar.classList.add("flex");
+      text.textContent = message;
+
+      if (tone === "success") {
+        dot.className = "h-2 w-2 rounded-full bg-emerald-500";
+      } else if (tone === "error") {
+        dot.className = "h-2 w-2 rounded-full bg-red-500";
+      } else if (tone === "sync") {
+        dot.className = "h-2 w-2 rounded-full bg-amber-500 animate-pulse";
+      } else {
+        dot.className = "h-2 w-2 rounded-full bg-zinc-400";
+      }
+
+      if (state.lastSync) {
+        syncLbl.textContent = `Última leitura: ${state.lastSync}`;
+      }
+    }
+
+    function updateConnectionUI() {
+      const hasUrl = Boolean(state.scriptUrl && state.scriptUrl.trim());
+      document.getElementById("setupBanner").classList.toggle("hidden", hasUrl);
+      document.getElementById("configStatusLabel").textContent = hasUrl ? "Planilha Conectada" : "Conectar Planilha";
+      document.getElementById("scriptUrlInput").value = state.scriptUrl || "";
+    }
+
+    function openConfigModal() {
+      document.getElementById("scriptUrlInput").value = state.scriptUrl || "";
+      document.getElementById("configModal").classList.remove("hidden");
+      document.getElementById("configModal").classList.add("flex");
+    }
+
+    function closeConfigModal() {
+      document.getElementById("configModal").classList.add("hidden");
+      document.getElementById("configModal").classList.remove("flex");
+    }
+
+    function saveScriptUrl() {
+      const url = document.getElementById("scriptUrlInput").value.trim();
+      if (url && !url.startsWith("https://script.google.com/")) {
+        setStatus("Insira uma URL válida do Google Apps Script iniciando com https://script.google.com/", "error");
+        return;
+      }
+      state.scriptUrl = url || DEFAULT_WEB_APP_URL;
+      writePref(PREFS_KEYS.scriptUrl, url && url !== DEFAULT_WEB_APP_URL ? url : "");
+      updateConnectionUI();
+      closeConfigModal();
+      if (state.scriptUrl) {
+        syncFromSheet(true);
+      } else {
+        state.items = [];
+        refreshAllViews();
+        setStatus("URL removida. Nenhum dado local é mantido.", "neutral");
+      }
+    }
+
+    let appsScriptCodeCache = "";
+
+    async function loadAppsScriptCode() {
+      const pre = document.getElementById("appsScriptCode");
+      try {
+        const res = await fetch(APPS_SCRIPT_PATH, { cache: "no-store" });
+        if (!res.ok) throw new Error(res.status);
+        appsScriptCodeCache = await res.text();
+        pre.textContent = appsScriptCodeCache;
+      } catch (_) {
+        pre.textContent = `Não foi possível carregar ${APPS_SCRIPT_PATH} aqui.\nAbra o arquivo no repositório do GitHub e copie o conteúdo para o Apps Script.`;
+      }
+    }
+
+    function copyAppsScriptCode() {
+      if (!appsScriptCodeCache) {
+        setStatus(`Abra ${APPS_SCRIPT_PATH} no GitHub para copiar o código.`, "error");
+        return;
+      }
+      navigator.clipboard.writeText(appsScriptCodeCache).then(() => {
+        setStatus("Código do Apps Script copiado para a área de transferência.", "success");
+      });
+    }
+
+    function fetchSheetViaJSONP(url) {
+      return new Promise((resolve, reject) => {
+        const cbName = "gsheets_cb_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
+        const script = document.createElement("script");
+        const timeout = setTimeout(() => {
+          cleanup();
+          reject(new Error("Tempo esgotado ao ler a planilha do Google."));
+        }, 12000);
+
+        function cleanup() {
+          clearTimeout(timeout);
+          delete window[cbName];
+          if (script.parentNode) script.parentNode.removeChild(script);
+        }
+
+        window[cbName] = (data) => {
+          cleanup();
+          resolve(data);
+        };
+
+        script.onerror = () => {
+          cleanup();
+          reject(new Error("Falha ao carregar dados via Apps Script (verifique acesso 'Qualquer pessoa')."));
+        };
+
+        const sep = url.includes("?") ? "&" : "?";
+        script.src = `${url}${sep}callback=${cbName}&t=${Date.now()}`;
+        document.body.appendChild(script);
+      });
+    }
+
+    async function postSheetAction(payload) {
+      if (!state.scriptUrl) {
+        throw new Error("Conecte a URL do Google Apps Script antes de salvar na planilha.");
+      }
+      await fetch(state.scriptUrl, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload),
+      });
+    }
+
+    async function syncFromSheet(showFeedback = false) {
+      if (!state.scriptUrl) {
+        refreshAllViews();
+        return;
+      }
+      if (state.isSyncing) return;
+      state.isSyncing = true;
+      const icon = document.getElementById("refreshIcon");
+      icon.classList.add("animate-spin");
+      if (showFeedback) setStatus("Sincronizando lançamentos com a planilha...", "sync");
+
+      try {
+        const res = await fetchSheetViaJSONP(state.scriptUrl);
+        if (!res || res.ok === false) {
+          throw new Error((res && res.error) || "Resposta inválida do Apps Script.");
+        }
+        state.items = Array.isArray(res.items) ? res.items : [];
+        const now = new Date();
+        const pad = (n) => String(n).padStart(2, "0");
+        state.lastSync = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+        refreshAllViews();
+        if (showFeedback) {
+          setStatus(`Planilha sincronizada (${state.items.length} registro(s)).`, "success");
+        }
+      } catch (err) {
+        setStatus(err.message || "Erro ao sincronizar com a planilha.", "error");
+      } finally {
+        state.isSyncing = false;
+        icon.classList.remove("animate-spin");
+      }
+    }
+
+    // =========================================================================
+    // CRIAR, EDITAR E REMOVER LANÇAMENTOS (DIRETO NA PLANILHA)
+    // =========================================================================
+    async function handleCreateSubmit(e) {
+      e.preventDefault();
+      if (!state.scriptUrl) {
+        openConfigModal();
+        setStatus("Configure primeiro a URL do Google Apps Script para salvar na planilha.", "error");
+        return;
+      }
+
+      const desc = document.getElementById("descInput").value.trim();
+      const amount = parseMoneyInput(document.getElementById("amountInput").value);
+      const dtISO = document.getElementById("dateTimeInput").value;
+
+      if (!desc || amount <= 0) {
+        setStatus("Preencha uma descrição e um valor maior que R$ 0,00.", "error");
+        return;
+      }
+
+      const newItem = {
+        id: "tx-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7),
+        dataHora: isoToBRDateTime(dtISO),
+        tipo: state.formType,
+        categoria: state.selectedCategory,
+        descricao: desc,
+        valor: amount,
+      };
+
+      const submitBtn = document.getElementById("submitBtn");
+      submitBtn.disabled = true;
+      setStatus("Enviando lançamento para a planilha...", "sync");
+
+      try {
+        await postSheetAction({ action: "insert", item: newItem });
+        state.items.push(newItem);
+        refreshAllViews();
+
+        document.getElementById("descInput").value = "";
+        document.getElementById("amountInput").value = "";
+        setNowDateTime("dateTimeInput");
+
+        setStatus("Lançamento salvo na planilha! Atualizando leitura oficial...", "success");
+        setTimeout(() => syncFromSheet(false), 1400);
+      } catch (err) {
+        setStatus(err.message || "Erro ao salvar na planilha.", "error");
+      } finally {
+        submitBtn.disabled = false;
+      }
+    }
+
+    function openEditModal(id) {
+      const item = state.items.find(x => String(x.id) === String(id));
+      if (!item) return;
+
+      document.getElementById("editId").value = item.id;
+      document.getElementById("editOriginalDateTime").value = item.dataHora;
+      document.getElementById("editOriginalType").value = item.tipo;
+      document.getElementById("editOriginalCategory").value = item.categoria;
+      document.getElementById("editOriginalDesc").value = item.descricao;
+      document.getElementById("editOriginalAmount").value = item.valor;
+
+      document.getElementById("editType").value = item.tipo;
+      populateEditCategories(item.categoria);
+      document.getElementById("editDesc").value = item.descricao;
+      setMoneyInputValue(document.getElementById("editAmount"), item.valor);
+      document.getElementById("editDateTime").value = brDateTimeToISO(item.dataHora);
+      updateEditCategoryPreview();
+
+      document.getElementById("editModal").classList.remove("hidden");
+      document.getElementById("editModal").classList.add("flex");
+    }
+
+    function closeEditModal() {
+      document.getElementById("editModal").classList.add("hidden");
+      document.getElementById("editModal").classList.remove("flex");
+    }
+
+    function populateEditCategories(desiredValue = null) {
+      const t = document.getElementById("editType").value;
+      const list = t === "Ganho" ? GANHO_ORIGENS : GASTO_ESTABELECIMENTOS;
+      const sel = document.getElementById("editCategory");
+      sel.innerHTML = list.map(x => `<option value="${x.value}">${x.label} (${x.value})</option>`).join("");
+      if (desiredValue && list.some(x => x.value === desiredValue)) {
+        sel.value = desiredValue;
+      } else {
+        sel.value = list[0].value;
+      }
+      updateEditCategoryPreview();
+    }
+
+    function updateEditCategoryPreview() {
+      const cat = document.getElementById("editCategory").value;
+      document.getElementById("editCategoryLogo").innerHTML = obterLogoSVG(cat, 20);
+    }
+
+    async function handleEditSubmit(e) {
+      e.preventDefault();
+      if (!state.scriptUrl) {
+        setStatus("Conecte a URL do Google Apps Script para editar na planilha.", "error");
+        return;
+      }
+
+      const id = document.getElementById("editId").value;
+      const updatedItem = {
+        id,
+        tipo: document.getElementById("editType").value,
+        categoria: document.getElementById("editCategory").value,
+        descricao: document.getElementById("editDesc").value.trim(),
+        valor: parseMoneyInput(document.getElementById("editAmount").value),
+        dataHora: isoToBRDateTime(document.getElementById("editDateTime").value),
+      };
+
+      const originalItem = {
+        id,
+        tipo: document.getElementById("editOriginalType").value,
+        categoria: document.getElementById("editOriginalCategory").value,
+        descricao: document.getElementById("editOriginalDesc").value,
+        valor: Number(document.getElementById("editOriginalAmount").value) || 0,
+        dataHora: document.getElementById("editOriginalDateTime").value,
+      };
+
+      if (!updatedItem.descricao || updatedItem.valor <= 0) {
+        setStatus("Informe descrição e valor válido.", "error");
+        return;
+      }
+
+      closeEditModal();
+      setStatus("Atualizando lançamento na planilha...", "sync");
+
+      try {
+        await postSheetAction({ action: "update", item: updatedItem, original: originalItem });
+        state.items = state.items.map(x => (String(x.id) === String(id) ? { ...x, ...updatedItem } : x));
+        refreshAllViews();
+        setStatus("Lançamento atualizado na planilha! Conferindo dados...", "success");
+        setTimeout(() => syncFromSheet(false), 1400);
+      } catch (err) {
+        setStatus(err.message || "Erro ao atualizar na planilha.", "error");
+      }
+    }
+
+    async function handleDeleteItem(id) {
+      if (!state.scriptUrl) {
+        setStatus("Conecte a URL do Google Apps Script para remover da planilha.", "error");
+        return;
+      }
+      const target = state.items.find(x => String(x.id) === String(id));
+      if (!target) return;
+
+      const confirmMsg = `Remover este lançamento da planilha?\n\n${target.tipo} · ${target.categoria}\n${target.descricao}\n${formatBRL(target.valor)} (${target.dataHora})`;
+      if (!confirm(confirmMsg)) return;
+
+      setStatus("Removendo lançamento da planilha...", "sync");
+      try {
+        await postSheetAction({ action: "delete", item: target });
+        state.items = state.items.filter(x => String(x.id) !== String(id));
+        refreshAllViews();
+        setStatus("Lançamento removido da planilha! Conferindo dados...", "success");
+        setTimeout(() => syncFromSheet(false), 1400);
+      } catch (err) {
+        setStatus(err.message || "Erro ao remover da planilha.", "error");
+      }
+    }
+
+    // =========================================================================
+    // KPIS, HISTÓRICO E GRÁFICOS (CHART.JS)
+    // =========================================================================
+    function setFilterType(type) {
+      state.filterType = type;
+      ["Todos", "Ganho", "Gasto"].forEach(t => {
+        const btn = document.getElementById("filter" + t);
+        if (t === type) {
+          btn.className = "rounded-md px-2.5 py-1 font-medium bg-[var(--bg-card)] text-[var(--text-primary)] shadow-xs";
+        } else {
+          btn.className = "rounded-md px-2.5 py-1 font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]";
+        }
+      });
+      renderHistory();
+    }
+
+    const PERIOD_LABELS = { hoje: "Hoje", semana: "Últimos 7 dias", mes: "Este mês", tudo: "Todo o período" };
+
+    function setPeriodFilter(period) {
+      state.periodFilter = period;
+      Object.keys(PERIOD_LABELS).forEach(p => {
+        const btn = document.getElementById("period-" + p);
+        if (!btn) return;
+        btn.className = p === period
+          ? "rounded-md px-2.5 py-1 font-medium bg-[var(--bg-card)] text-[var(--text-primary)] shadow-xs"
+          : "rounded-md px-2.5 py-1 font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]";
+      });
+      refreshAllViews();
+    }
+
+    function getPeriodItems() {
+      const now = new Date();
+      const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      let start = null;
+      if (state.periodFilter === "hoje") start = startOfToday;
+      else if (state.periodFilter === "semana") start = new Date(startOfToday.getTime() - 6 * 86400000);
+      else if (state.periodFilter === "mes") start = new Date(now.getFullYear(), now.getMonth(), 1);
+
+      return state.items
+        .map(item => ({ item, ts: brDateTimeToTimestamp(item.dataHora) }))
+        .filter(({ ts }) => !start || (ts !== null && ts >= start.getTime()))
+        .sort((a, b) => (a.ts ?? 0) - (b.ts ?? 0))
+        .map(({ item }) => item);
+    }
+
+    function exportCSV() {
+      const rows = getFilteredHistory();
+      if (!rows.length) {
+        setStatus("Nada para exportar no filtro atual.", "error");
+        return;
+      }
+      const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const lines = [["Data e Hora", "Tipo", "Origem / Estabelecimento", "Descrição", "Valor (R$)"].map(esc).join(";")];
+      rows.forEach(r => {
+        lines.push([r.dataHora, r.tipo, r.categoria, r.descricao, (Number(r.valor) || 0).toFixed(2).replace(".", ",")].map(esc).join(";"));
+      });
+      const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+      const a = document.createElement("a");
+      const d = new Date();
+      a.href = URL.createObjectURL(blob);
+      a.download = `lancamentos-${state.periodFilter}-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      setStatus(`${rows.length} lançamento(s) exportado(s) em CSV.`, "success");
+    }
+
+    function refreshAllViews() {
+      renderKPIs();
+      renderHistory();
+      renderCharts();
+    }
+
+    function renderKPIs() {
+      const periodItems = getPeriodItems();
+      const ganhosItems = periodItems.filter(x => x.tipo === "Ganho");
+      const gastosItems = periodItems.filter(x => x.tipo === "Gasto");
+
+      const totalGanhos = ganhosItems.reduce((acc, x) => acc + (Number(x.valor) || 0), 0);
+      const totalGastos = gastosItems.reduce((acc, x) => acc + (Number(x.valor) || 0), 0);
+      const saldo = totalGanhos - totalGastos;
+      const margem = totalGanhos > 0 ? ((saldo / totalGanhos) * 100).toFixed(1) : "0.0";
+
+      document.getElementById("kpiGanhos").textContent = formatBRL(totalGanhos);
+      document.getElementById("kpiGanhosCount").textContent = `${ganhosItems.length} lançamento(s) de ganho`;
+
+      document.getElementById("kpiGastos").textContent = formatBRL(totalGastos);
+      document.getElementById("kpiGastosCount").textContent = `${gastosItems.length} lançamento(s) de gasto`;
+
+      const saldoEl = document.getElementById("kpiSaldo");
+      saldoEl.textContent = formatBRL(saldo);
+      saldoEl.className = `mt-3 font-mono text-2xl font-bold tracking-tight tabular-nums sm:text-3xl ${
+        saldo >= 0 ? "text-emerald-500" : "text-red-500"
+      }`;
+      document.getElementById("kpiMargem").textContent = `Margem líquida: ${String(margem).replace(".", ",")}% · ${PERIOD_LABELS[state.periodFilter]}`;
+    }
+
+    function getFilteredHistory() {
+      const query = (document.getElementById("searchInput").value || "").trim().toLowerCase();
+      return getPeriodItems()
+        .reverse()
+        .filter(item => {
+          if (state.filterType !== "Todos" && item.tipo !== state.filterType) return false;
+          if (!query) return true;
+          const hay = `${item.dataHora} ${item.tipo} ${item.categoria} ${item.descricao} ${item.valor}`.toLowerCase();
+          return hay.includes(query);
+        });
+    }
+
+    function renderHistory() {
+      const tbody = document.getElementById("historyBody");
+      const filtered = getFilteredHistory();
+      document.getElementById("historyCount").textContent = `${filtered.length} registro(s)`;
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="6" class="py-10 text-center text-xs text-[var(--text-muted)]">
+              ${state.scriptUrl ? "Nenhum lançamento encontrado na planilha para o filtro atual." : "Conecte a URL do Google Apps Script para visualizar e salvar seus lançamentos na planilha."}
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(item => {
+        const isGanho = item.tipo === "Ganho";
+        const badgeClass = isGanho
+          ? "bg-emerald-500/15 text-emerald-500 border-emerald-500/30"
+          : "bg-red-500/15 text-red-500 border-red-500/30";
+        const valueClass = isGanho ? "text-emerald-500" : "text-red-500";
+        const sign = isGanho ? "+" : "-";
+
+        return `
+          <tr class="transition hover:bg-[var(--bg-subtle)]">
+            <td class="py-3 pr-4 font-mono text-xs whitespace-nowrap tabular-nums text-[var(--text-secondary)]">${escapeHtml(item.dataHora)}</td>
+            <td class="py-3 px-3 whitespace-nowrap">
+              <span class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${badgeClass}">${escapeHtml(item.tipo)}</span>
+            </td>
+            <td class="py-3 px-3 whitespace-nowrap">
+              <div class="flex items-center gap-2">
+                <span class="shrink-0">${obterLogoSVG(item.categoria, 20)}</span>
+                <span class="text-xs font-medium">${escapeHtml(item.categoria)}</span>
+              </div>
+            </td>
+            <td class="py-3 px-3 text-xs text-[var(--text-primary)]">${escapeHtml(item.descricao)}</td>
+            <td class="py-3 px-3 text-right font-mono text-xs font-semibold whitespace-nowrap tabular-nums ${valueClass}">${sign} ${formatBRL(item.valor)}</td>
+            <td class="py-3 pl-3 text-right whitespace-nowrap">
+              <div class="inline-flex items-center gap-1.5">
+                <button onclick="openEditModal('${escapeHtml(item.id)}')" title="Editar lançamento" class="shadcn-btn inline-flex items-center gap-1 bg-[var(--bg-card)] px-2.5 py-1 text-xs font-medium">
+                  <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
+                  <span>Editar</span>
+                </button>
+                <button onclick="handleDeleteItem('${escapeHtml(item.id)}')" title="Remover lançamento" class="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-xs font-medium text-red-500 transition hover:bg-red-500/20">
+                  <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+                  <span>Excluir</span>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderCharts() {
+      if (typeof Chart === "undefined") return;
+
+      const textColor = state.isDark ? "#a1a1aa" : "#52525b";
+      const gridColor = state.isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.07)";
+      const tooltipBg = state.isDark ? "#09090b" : "#ffffff";
+      const tooltipText = state.isDark ? "#fafafa" : "#09090b";
+      const tooltipBorder = state.isDark ? "#27272a" : "#e4e4e7";
+
+      // 1. Ganhos vs Gastos por Dia
+      const dayMap = new Map();
+      const periodItems = getPeriodItems();
+      periodItems.forEach(item => {
+        const day = String(item.dataHora || "").split(" ")[0] || "Sem data";
+        if (!dayMap.has(day)) dayMap.set(day, { ganho: 0, gasto: 0 });
+        const entry = dayMap.get(day);
+        if (item.tipo === "Ganho") entry.ganho += Number(item.valor) || 0;
+        else entry.gasto += Number(item.valor) || 0;
+      });
+
+      const days = Array.from(dayMap.keys());
+      const ganhosByDay = days.map(d => dayMap.get(d).ganho);
+      const gastosByDay = days.map(d => dayMap.get(d).gasto);
+
+      if (charts.cashflow) charts.cashflow.destroy();
+      charts.cashflow = new Chart(document.getElementById("cashflowChart"), {
+        type: "bar",
+        data: {
+          labels: days.length ? days : ["Hoje"],
+          datasets: [
+            {
+              label: "Ganhos",
+              data: days.length ? ganhosByDay : [0],
+              backgroundColor: "#22c55e",
+              borderRadius: 6,
+            },
+            {
+              label: "Gastos",
+              data: days.length ? gastosByDay : [0],
+              backgroundColor: "#ef4444",
+              borderRadius: 6,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: tooltipBg,
+              titleColor: tooltipText,
+              bodyColor: tooltipText,
+              borderColor: tooltipBorder,
+              borderWidth: 1,
+              callbacks: {
+                label: (ctx) => `${ctx.dataset.label}: ${formatBRL(ctx.parsed.y)}`,
+              },
+            },
+          },
+          scales: {
+            x: { ticks: { color: textColor, font: { family: "Geist Mono", size: 11 } }, grid: { display: false } },
+            y: {
+              ticks: {
+                color: textColor,
+                font: { family: "Geist Mono", size: 11 },
+                callback: (v) => "R$ " + Number(v).toLocaleString("pt-BR"),
+              },
+              grid: { color: gridColor },
+            },
+          },
+        },
+      });
+
+      // 2. Ganhos por Origem
+      const originMap = new Map();
+      periodItems.filter(x => x.tipo === "Ganho").forEach(item => {
+        const k = item.categoria || "Outros";
+        originMap.set(k, (originMap.get(k) || 0) + (Number(item.valor) || 0));
+      });
+      const originLabels = Array.from(originMap.keys());
+      const originValues = originLabels.map(k => originMap.get(k));
+      const greenPalette = ["#16a34a", "#22c55e", "#4ade80", "#15803d", "#86efac", "#059669", "#10b981"];
+
+      if (charts.origin) charts.origin.destroy();
+      charts.origin = new Chart(document.getElementById("originChart"), {
+        type: "doughnut",
+        data: {
+          labels: originLabels.length ? originLabels : ["Sem ganhos"],
+          datasets: [
+            {
+              data: originValues.length ? originValues : [1],
+              backgroundColor: originValues.length ? greenPalette.slice(0, originLabels.length) : [gridColor],
+              borderWidth: 1,
+              borderColor: tooltipBg,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: "bottom", labels: { color: textColor, font: { family: "Geist", size: 11 }, boxWidth: 10 } },
+            tooltip: {
+              backgroundColor: tooltipBg,
+              titleColor: tooltipText,
+              bodyColor: tooltipText,
+              borderColor: tooltipBorder,
+              borderWidth: 1,
+              callbacks: {
+                label: (ctx) => `${ctx.label}: ${formatBRL(ctx.parsed)}`,
+              },
+            },
+          },
+        },
+      });
+
+      // 3. Gastos por Estabelecimento
+      const estMap = new Map();
+      periodItems.filter(x => x.tipo === "Gasto").forEach(item => {
+        const k = item.categoria || "Outros";
+        estMap.set(k, (estMap.get(k) || 0) + (Number(item.valor) || 0));
+      });
+      const estLabels = Array.from(estMap.keys());
+      const estValues = estLabels.map(k => estMap.get(k));
+
+      if (charts.establishment) charts.establishment.destroy();
+      charts.establishment = new Chart(document.getElementById("establishmentChart"), {
+        type: "bar",
+        data: {
+          labels: estLabels.length ? estLabels : ["Sem gastos"],
+          datasets: [
+            {
+              label: "Gastos",
+              data: estValues.length ? estValues : [0],
+              backgroundColor: "#ef4444",
+              borderRadius: 6,
+            },
+          ],
+        },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: tooltipBg,
+              titleColor: tooltipText,
+              bodyColor: tooltipText,
+              borderColor: tooltipBorder,
+              borderWidth: 1,
+              callbacks: {
+                label: (ctx) => `${ctx.label}: ${formatBRL(ctx.parsed.x)}`,
+              },
+            },
+          },
+          scales: {
+            x: {
+              ticks: {
+                color: textColor,
+                font: { family: "Geist Mono", size: 11 },
+                callback: (v) => "R$ " + Number(v).toLocaleString("pt-BR"),
+              },
+              grid: { color: gridColor },
+            },
+            y: { ticks: { color: textColor, font: { family: "Geist", size: 11 } }, grid: { display: false } },
+          },
+        },
+      });
+    }
+
+
+    // =========================================================================
+    // INICIALIZAÇÃO
+    // =========================================================================
+    document.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("headerLogo").innerHTML = obterLogoSVG("entregas", 20);
+      loadAppsScriptCode();
+
+      updateClock();
+      setInterval(updateClock, 1000);
+      setNowDateTime("dateTimeInput");
+
+      applyTheme(state.isDark);
+      setPeriodFilter(state.periodFilter);
+      setFormType("Ganho");
+      updateConnectionUI();
+      refreshAllViews();
+
+      if (state.scriptUrl) {
+        setStatus("Planilha conectada automaticamente. Carregando dados...", "sync");
+        syncFromSheet(false);
+      } else {
+        setStatus("Modo conectado exclusivamente à planilha: configure a URL do Apps Script para carregar e salvar.", "neutral");
+      }
+    });
