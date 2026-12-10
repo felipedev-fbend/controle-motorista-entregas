@@ -1,0 +1,1647 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Controle Financeiro — Motorista & Entregas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600;700&family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Geist', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+            mono: ['Geist Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root {
+      --bg-page: #ffffff;
+      --bg-card: #ffffff;
+      --bg-muted: #f4f4f5;
+      --bg-subtle: #fafafa;
+      --text-primary: #09090b;
+      --text-secondary: #52525b;
+      --text-muted: #71717a;
+      --border-color: #e4e4e7;
+      --ring-color: #18181b;
+    }
+
+    html.dark {
+      --bg-page: #000000;
+      --bg-card: #09090b;
+      --bg-muted: #18181b;
+      --bg-subtle: #111113;
+      --text-primary: #fafafa;
+      --text-secondary: #a1a1aa;
+      --text-muted: #71717a;
+      --border-color: #27272a;
+      --ring-color: #fafafa;
+    }
+
+    body {
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      font-family: 'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
+      transition: background-color 0.18s ease, color 0.18s ease;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .shadcn-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 0.75rem;
+    }
+
+    .shadcn-input {
+      background-color: var(--bg-page);
+      border: 1px solid var(--border-color);
+      color: var(--text-primary);
+      border-radius: 0.5rem;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .shadcn-input:focus {
+      outline: none;
+      border-color: var(--ring-color);
+      box-shadow: 0 0 0 1px var(--ring-color);
+    }
+
+    .shadcn-btn {
+      border: 1px solid var(--border-color);
+      border-radius: 0.5rem;
+      transition: all 0.15s ease;
+    }
+
+    .shadcn-btn:hover {
+      background-color: var(--bg-muted);
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(113, 113, 122, 0.35);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-emerald-500/20 selection:text-emerald-500">
+  <div id="app" class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+    <!-- Top Header -->
+    <header class="mb-6 flex flex-col gap-4 border-b border-[var(--border-color)] pb-5 md:flex-row md:items-center md:justify-between">
+      <div class="space-y-1">
+        <div class="flex items-center gap-2.5">
+          <span id="headerLogo" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-color)] bg-[var(--bg-muted)]"></span>
+          <h1 class="text-xl font-semibold tracking-tight sm:text-2xl">Controle Financeiro</h1>
+          <span class="rounded-full border border-[var(--border-color)] bg-[var(--bg-muted)] px-2.5 py-0.5 font-mono text-xs text-[var(--text-secondary)]">
+            Google Sheets Sync
+          </span>
+        </div>
+        <p class="text-sm text-[var(--text-secondary)]">
+          Registro em tempo real na planilha para motorista e entregas, sem dependência de armazenamento local.
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <!-- Live Clock Pill -->
+        <div class="flex items-center gap-2 rounded-lg border border-[var(--border-color)] bg-[var(--bg-card)] px-3 py-1.5 font-mono text-xs tabular-nums">
+          <span class="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span id="liveClock">--/--/---- --:--:--</span>
+        </div>
+
+        <!-- Sync Status & Refresh -->
+        <button id="refreshBtn" onclick="syncFromSheet(true)" class="shadcn-btn inline-flex items-center gap-1.5 bg-[var(--bg-card)] px-3 py-1.5 text-xs font-medium">
+          <svg id="refreshIcon" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+            <path d="M3 3v5h5" />
+            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+            <path d="M16 16h5v5" />
+          </svg>
+          <span>Atualizar Planilha</span>
+        </button>
+
+        <!-- Sheet Config Button -->
+        <button onclick="openConfigModal()" class="shadcn-btn inline-flex items-center gap-1.5 bg-[var(--bg-card)] px-3 py-1.5 text-xs font-medium">
+          <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+          <span id="configStatusLabel">Conectar Planilha</span>
+        </button>
+
+        <!-- Black / White Theme Toggle -->
+        <button id="themeToggleBtn" onclick="toggleTheme()" aria-label="Alternar tema Black e White" class="shadcn-btn inline-flex items-center gap-2 bg-[var(--bg-card)] px-3 py-1.5 text-xs font-medium">
+          <span id="themeIconWrap" class="flex items-center"></span>
+          <span id="themeLabel">White</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Connection Banner when Web App URL is not yet configured -->
+    <div id="setupBanner" class="mb-6 hidden rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
+      <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div>
+          <p class="font-medium text-amber-500">URL do Google Apps Script não configurada na página</p>
+          <p class="mt-0.5 text-xs text-[var(--text-secondary)]">
+            Para que os registros sejam salvos, editados e removidos diretamente na sua planilha do Google Planilhas sem usar localStorage, cole a URL <code class="font-mono">/exec</code> do seu Apps Script.
+          </p>
+        </div>
+        <button onclick="openConfigModal()" class="shrink-0 rounded-lg bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-white dark:bg-white dark:text-zinc-950">
+          Configurar agora
+        </button>
+      </div>
+    </div>
+
+    <!-- Sync Status Toast / Strip -->
+    <div id="statusBar" class="mb-6 hidden items-center justify-between rounded-lg border border-[var(--border-color)] bg-[var(--bg-muted)] px-4 py-2.5 text-xs">
+      <div class="flex items-center gap-2">
+        <span id="statusDot" class="h-2 w-2 rounded-full bg-zinc-400"></span>
+        <span id="statusText" class="font-medium">Pronto</span>
+      </div>
+      <span id="lastSyncText" class="font-mono text-[var(--text-muted)]"></span>
+    </div>
+
+    <!-- KPI Summary Cards (3 Columns) -->
+    <section class="mb-6 grid grid-cols-1 gap-4 md:grid-cols-3">
+      <!-- Total Ganhos -->
+      <div class="shadcn-card p-5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium uppercase tracking-wider text-[var(--text-secondary)]">Total de Ganhos</span>
+          <span class="inline-flex h-7 w-7 items-center justify-center rounded-md bg-emerald-500/15 text-emerald-500">
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
+              <polyline points="16 7 22 7 22 13" />
+            </svg>
+          </span>
+        </div>
+        <div id="kpiGanhos" class="mt-3 font-mono text-2xl font-bold tracking-tight text-emerald-500 tabular-nums sm:text-3xl">R$ 0,00</div>
+        <p id="kpiGanhosCount" class="mt-1 text-xs text-[var(--text-muted)]">0 lançamentos de ganho</p>
+      </div>
+
+      <!-- Total Gastos -->
+      <div class="shadcn-card p-5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium uppercase tracking-wider text-[var(--text-secondary)]">Total de Gastos</span>
+          <span class="inline-flex h-7 w-7 items-center justify-center rounded-md bg-red-500/15 text-red-500">
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="22 17 13.5 8.5 8.5 13.5 2 7" />
+              <polyline points="16 17 22 17 22 11" />
+            </svg>
+          </span>
+        </div>
+        <div id="kpiGastos" class="mt-3 font-mono text-2xl font-bold tracking-tight text-red-500 tabular-nums sm:text-3xl">R$ 0,00</div>
+        <p id="kpiGastosCount" class="mt-1 text-xs text-[var(--text-muted)]">0 lançamentos de gasto</p>
+      </div>
+
+      <!-- Saldo Líquido -->
+      <div class="shadcn-card p-5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium uppercase tracking-wider text-[var(--text-secondary)]">Saldo Líquido</span>
+          <span class="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border-color)] bg-[var(--bg-muted)] text-[var(--text-primary)]">
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="12" x2="12" y1="2" y2="22" />
+              <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+            </svg>
+          </span>
+        </div>
+        <div id="kpiSaldo" class="mt-3 font-mono text-2xl font-bold tracking-tight tabular-nums sm:text-3xl">R$ 0,00</div>
+        <p id="kpiMargem" class="mt-1 text-xs text-[var(--text-muted)]">Margem líquida: 0,0%</p>
+      </div>
+    </section>
+
+    <!-- Main Form + Charts Grid -->
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <!-- Left Column: Entry Form (5 cols) -->
+      <section class="shadcn-card p-5 lg:col-span-5">
+        <div class="mb-4 flex items-center justify-between">
+          <div>
+            <h2 class="text-base font-semibold tracking-tight">Novo Lançamento</h2>
+            <p class="text-xs text-[var(--text-secondary)]">Data e hora registradas automaticamente no envio.</p>
+          </div>
+          <span id="activeBadge" class="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-500">
+            <span id="activeBadgeIcon"></span>
+            <span id="activeBadgeText">Ganho</span>
+          </span>
+        </div>
+
+        <form id="entryForm" onsubmit="handleCreateSubmit(event)" class="space-y-4">
+          <!-- Type Segmented Switch -->
+          <div>
+            <label class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Tipo de Movimentação</label>
+            <div class="grid grid-cols-2 gap-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--bg-muted)] p-1">
+              <button type="button" id="btnTypeGanho" onclick="setFormType('Ganho')" class="flex items-center justify-center gap-2 rounded-md py-2 text-xs font-semibold transition-all bg-emerald-600 text-white shadow-sm">
+                <span class="h-2 w-2 rounded-full bg-white"></span>
+                Ganho
+              </button>
+              <button type="button" id="btnTypeGasto" onclick="setFormType('Gasto')" class="flex items-center justify-center gap-2 rounded-md py-2 text-xs font-semibold transition-all text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
+                <span class="h-2 w-2 rounded-full bg-red-500"></span>
+                Gasto
+              </button>
+            </div>
+          </div>
+
+          <!-- Origin / Establishment Selector with Brand Logos -->
+          <div>
+            <label id="categoryLabel" class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Origem do Ganho</label>
+            <div id="categoryGrid" class="grid grid-cols-2 gap-2 sm:grid-cols-3"></div>
+            <select id="categorySelect" class="sr-only"></select>
+          </div>
+
+          <!-- Quick Chips for Gasto -->
+          <div id="quickChipsBox" class="hidden">
+            <label class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Atalhos Rápidos de Compra</label>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" onclick="applyQuickExpense('Posto de Combustível', 'Gasolina')" class="shadcn-btn bg-[var(--bg-subtle)] px-2.5 py-1 text-xs">+ Gasolina</button>
+              <button type="button" onclick="applyQuickExpense('Posto de Combustível', 'Etanol')" class="shadcn-btn bg-[var(--bg-subtle)] px-2.5 py-1 text-xs">+ Etanol</button>
+              <button type="button" onclick="applyQuickExpense('Restaurante / Lanchonete', 'Almoço')" class="shadcn-btn bg-[var(--bg-subtle)] px-2.5 py-1 text-xs">+ Almoço</button>
+              <button type="button" onclick="applyQuickExpense('Mercado / Conveniência', 'Café / Água')" class="shadcn-btn bg-[var(--bg-subtle)] px-2.5 py-1 text-xs">+ Café / Água</button>
+              <button type="button" onclick="applyQuickExpense('Oficina / Autopeças', 'Óleo / Peça')" class="shadcn-btn bg-[var(--bg-subtle)] px-2.5 py-1 text-xs">+ Óleo / Peça</button>
+              <button type="button" onclick="applyQuickExpense('Pedágio / Estacionamento', 'Estacionamento')" class="shadcn-btn bg-[var(--bg-subtle)] px-2.5 py-1 text-xs">+ Estacionamento</button>
+            </div>
+          </div>
+
+          <!-- Description / What was bought -->
+          <div>
+            <label id="descLabel" for="descInput" class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Descrição da Rota / Corrida</label>
+            <input id="descInput" type="text" required placeholder="Ex.: Rota Zona Oeste / Corrida Centro" class="shadcn-input w-full px-3 py-2 text-sm" />
+          </div>
+
+          <!-- Amount & DateTime -->
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label for="amountInput" class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Valor (R$)</label>
+              <input id="amountInput" type="text" inputmode="decimal" required placeholder="0,00" oninput="maskCurrencyInput(this)" class="shadcn-input w-full px-3 py-2 font-mono text-sm font-semibold tabular-nums" />
+            </div>
+
+            <div>
+              <div class="mb-1.5 flex items-center justify-between">
+                <label for="dateTimeInput" class="text-xs font-medium text-[var(--text-secondary)]">Data e Hora</label>
+                <button type="button" onclick="setNowDateTime()" class="text-[11px] font-medium underline underline-offset-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
+                  Agora
+                </button>
+              </div>
+              <input id="dateTimeInput" type="datetime-local" step="1" required class="shadcn-input w-full px-2.5 py-2 font-mono text-xs tabular-nums" />
+            </div>
+          </div>
+
+          <!-- Submit Button -->
+          <button id="submitBtn" type="submit" class="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60">
+            <span id="submitBtnText">Registrar Ganho na Planilha</span>
+          </button>
+        </form>
+      </section>
+
+      <!-- Right Column: Charts (7 cols) -->
+      <section class="space-y-6 lg:col-span-7">
+        <!-- Main Chart: Ganhos vs Gastos -->
+        <div class="shadcn-card p-5">
+          <div class="mb-4 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+            <div>
+              <h2 class="text-base font-semibold tracking-tight">Ganhos vs. Gastos por Dia</h2>
+              <p class="text-xs text-[var(--text-secondary)]">Comparativo diário em verde (ganhos) e vermelho (gastos).</p>
+            </div>
+            <div class="flex items-center gap-3 text-xs font-medium">
+              <span class="inline-flex items-center gap-1.5 text-emerald-500">
+                <span class="h-2.5 w-2.5 rounded-sm bg-emerald-500"></span>Ganhos
+              </span>
+              <span class="inline-flex items-center gap-1.5 text-red-500">
+                <span class="h-2.5 w-2.5 rounded-sm bg-red-500"></span>Gastos
+              </span>
+            </div>
+          </div>
+          <div class="h-60 w-full">
+            <canvas id="cashflowChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Secondary Charts: Origem dos Ganhos & Gastos por Estabelecimento -->
+        <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <div class="shadcn-card p-5">
+            <div class="mb-3">
+              <h3 class="text-sm font-semibold tracking-tight">Ganhos por Origem</h3>
+              <p class="text-xs text-[var(--text-secondary)]">Distribuição entre Uber, 99, Entregas e canais.</p>
+            </div>
+            <div class="h-52 w-full">
+              <canvas id="originChart"></canvas>
+            </div>
+          </div>
+
+          <div class="shadcn-card p-5">
+            <div class="mb-3">
+              <h3 class="text-sm font-semibold tracking-tight">Gastos por Estabelecimento</h3>
+              <p class="text-xs text-[var(--text-secondary)]">Onde o dinheiro está saindo no dia a dia.</p>
+            </div>
+            <div class="h-52 w-full">
+              <canvas id="establishmentChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Transactions History Table / Cards -->
+    <section class="shadcn-card mt-6 p-5">
+      <div class="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div>
+          <h2 class="text-base font-semibold tracking-tight">Histórico de Lançamentos</h2>
+          <p class="text-xs text-[var(--text-secondary)]">Sincronizado diretamente com a aba <span class="font-mono">Lançamentos</span> da planilha.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex rounded-lg border border-[var(--border-color)] bg-[var(--bg-muted)] p-0.5 text-xs">
+            <button onclick="setFilterType('Todos')" id="filterTodos" class="rounded-md px-2.5 py-1 font-medium bg-[var(--bg-card)] text-[var(--text-primary)] shadow-xs">Todos</button>
+            <button onclick="setFilterType('Ganho')" id="filterGanho" class="rounded-md px-2.5 py-1 font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]">Ganhos</button>
+            <button onclick="setFilterType('Gasto')" id="filterGasto" class="rounded-md px-2.5 py-1 font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]">Gastos</button>
+          </div>
+          <input id="searchInput" type="text" oninput="renderHistory()" placeholder="Buscar origem, item ou estabelecimento..." class="shadcn-input w-full px-3 py-1.5 text-xs sm:w-60" />
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-[var(--border-color)] text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
+              <th class="py-3 pr-4">Data e Hora</th>
+              <th class="py-3 px-3">Tipo</th>
+              <th class="py-3 px-3">Origem / Estabelecimento</th>
+              <th class="py-3 px-3">O que comprou / Descrição</th>
+              <th class="py-3 px-3 text-right">Valor</th>
+              <th class="py-3 pl-3 text-right">Ações</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody" class="divide-y divide-[var(--border-color)] text-sm"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- Edit Modal -->
+  <div id="editModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4 backdrop-blur-xs">
+    <div class="shadcn-card w-full max-w-lg p-6 shadow-2xl">
+      <div class="mb-4 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-semibold">Editar Lançamento</h3>
+          <p class="text-xs text-[var(--text-secondary)]">Altere tipo, origem/estabelecimento, descrição, preço ou data/hora.</p>
+        </div>
+        <button onclick="closeEditModal()" class="shadcn-btn p-1.5 text-xs">✕</button>
+      </div>
+
+      <form id="editForm" onsubmit="handleEditSubmit(event)" class="space-y-4">
+        <input type="hidden" id="editId" />
+        <input type="hidden" id="editOriginalDateTime" />
+        <input type="hidden" id="editOriginalType" />
+        <input type="hidden" id="editOriginalCategory" />
+        <input type="hidden" id="editOriginalDesc" />
+        <input type="hidden" id="editOriginalAmount" />
+
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label for="editType" class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Tipo</label>
+            <select id="editType" onchange="populateEditCategories()" class="shadcn-input w-full px-3 py-2 text-sm">
+              <option value="Ganho">Ganho</option>
+              <option value="Gasto">Gasto</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="editCategory" class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Origem / Tipo de Estabelecimento</label>
+            <div class="flex items-center gap-2">
+              <span id="editCategoryLogo" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--border-color)] bg-[var(--bg-muted)]"></span>
+              <select id="editCategory" onchange="updateEditCategoryPreview()" class="shadcn-input w-full px-3 py-2 text-sm"></select>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label for="editDesc" class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">O que comprou / Descrição</label>
+          <input id="editDesc" type="text" required class="shadcn-input w-full px-3 py-2 text-sm" />
+        </div>
+
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label for="editAmount" class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Preço / Valor (R$)</label>
+            <input id="editAmount" type="text" inputmode="decimal" required oninput="maskCurrencyInput(this)" class="shadcn-input w-full px-3 py-2 font-mono text-sm font-semibold tabular-nums" />
+          </div>
+
+          <div>
+            <label for="editDateTime" class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Data e Hora</label>
+            <input id="editDateTime" type="datetime-local" step="1" required class="shadcn-input w-full px-2.5 py-2 font-mono text-xs tabular-nums" />
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeEditModal()" class="shadcn-btn px-4 py-2 text-xs font-medium">Cancelar</button>
+          <button type="submit" class="rounded-lg bg-zinc-900 px-4 py-2 text-xs font-semibold text-white dark:bg-white dark:text-zinc-950">Salvar Alterações</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Google Sheets / Apps Script Config Modal -->
+  <div id="configModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4 backdrop-blur-xs">
+    <div class="shadcn-card max-h-[90vh] w-full max-w-2xl overflow-y-auto p-6 shadow-2xl">
+      <div class="mb-4 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-semibold">Conectar ao Google Planilhas (Apps Script)</h3>
+          <p class="text-xs text-[var(--text-secondary)]">A fonte de verdade passa a ser a planilha do Google, sem usar localStorage para os dados.</p>
+        </div>
+        <button onclick="closeConfigModal()" class="shadcn-btn p-1.5 text-xs">✕</button>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <label for="scriptUrlInput" class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">URL do Web App do Google Apps Script (/exec)</label>
+          <div class="flex gap-2">
+            <input id="scriptUrlInput" type="url" placeholder="https://script.google.com/macros/s/AKfycb.../exec" class="shadcn-input w-full px-3 py-2 font-mono text-xs" />
+            <button type="button" onclick="saveScriptUrl()" class="shrink-0 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500">Salvar URL</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="mb-1.5 flex items-center justify-between">
+            <span class="text-xs font-medium text-[var(--text-secondary)]">Código completo do Apps Script (suporta leitura, inserção, edição e exclusão)</span>
+            <button type="button" onclick="copyAppsScriptCode()" class="shadcn-btn px-2.5 py-1 text-xs font-medium">Copiar Código</button>
+          </div>
+          <pre id="appsScriptCode" class="max-h-60 overflow-auto rounded-lg border border-[var(--border-color)] bg-[var(--bg-muted)] p-3 font-mono text-[11px] leading-relaxed text-[var(--text-primary)]"></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // CONFIGURAÇÃO INICIAL (PODE SER PREENCHIDA AQUI OU VIA MODAL NA TELA)
+    // =========================================================================
+    const DEFAULT_WEB_APP_URL = "";
+    const SHEET_TAB_NAME = "Lançamentos";
+
+    const APPS_SCRIPT_TEMPLATE = `const SHEET_NAME = "${SHEET_TAB_NAME}";
+
+function getOrCreateSheet() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName(SHEET_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(SHEET_NAME);
+  }
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow([
+      "Data e Hora",
+      "Tipo",
+      "Origem / Estabelecimento",
+      "O que comprou / Descrição",
+      "Valor (R$)",
+      "ID"
+    ]);
+  }
+  return sheet;
+}
+
+function formatDateTimeBR(val) {
+  if (!val) return "";
+  if (val instanceof Date && !isNaN(val.getTime())) {
+    const pad = (n) => String(n).padStart(2, "0");
+    return \`\${pad(val.getDate())}/\${pad(val.getMonth() + 1)}/\${val.getFullYear()} \${pad(val.getHours())}:\${pad(val.getMinutes())}:\${pad(val.getSeconds())}\`;
+  }
+  return String(val).trim();
+}
+
+function parseMoneyBR(val) {
+  if (typeof val === "number") return isFinite(val) ? val : 0;
+  const clean = String(val || "0")
+    .replace(/[^\d,.-]/g, "")
+    .replace(/\.(?=\d{3}(?:\D|$))/g, "")
+    .replace(",", ".");
+  const num = parseFloat(clean);
+  return isNaN(num) ? 0 : num;
+}
+
+function doGet(e) {
+  try {
+    const sheet = getOrCreateSheet();
+    const lastRow = sheet.getLastRow();
+    const rows = [];
+
+    if (lastRow > 1) {
+      const data = sheet.getRange(2, 1, lastRow - 1, 6).getValues();
+      data.forEach((r, idx) => {
+        const dtStr = formatDateTimeBR(r[0]);
+        const tipo = String(r[1] || "").trim();
+        const categoria = String(r[2] || "").trim();
+        const descricao = String(r[3] || "").trim();
+        const valor = parseMoneyBR(r[4]);
+        const id = String(r[5] || "").trim() || \`row-\${idx + 2}\`;
+
+        if (dtStr || tipo || categoria || descricao || valor > 0) {
+          rows.push({
+            id,
+            rowNumber: idx + 2,
+            dataHora: dtStr,
+            tipo: tipo === "Gasto" ? "Gasto" : "Ganho",
+            categoria,
+            descricao,
+            valor
+          });
+        }
+      });
+    }
+
+    const payload = JSON.stringify({ ok: true, items: rows });
+    const callback = e && e.parameter && e.parameter.callback;
+    if (callback) {
+      return ContentService
+        .createTextOutput(\`\${callback}(\${payload});\`)
+        .setMimeType(ContentService.MimeType.JAVASCRIPT);
+    }
+    return ContentService
+      .createTextOutput(payload)
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService
+      .createTextOutput(JSON.stringify({ ok: false, error: err.message }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+function doPost(e) {
+  try {
+    const raw = e && e.postData && e.postData.contents ? e.postData.contents : "{}";
+    const body = JSON.parse(raw);
+    const action = body.action || "insert";
+    const sheet = getOrCreateSheet();
+
+    if (action === "insert") {
+      const item = body.item || {};
+      const rowId = item.id || Utilities.getUuid();
+      sheet.appendRow([
+        item.dataHora || "",
+        item.tipo || "Ganho",
+        item.categoria || "",
+        item.descricao || "",
+        parseMoneyBR(item.valor),
+        rowId
+      ]);
+      return jsonResponse({ ok: true, action: "insert", id: rowId });
+    }
+
+    if (action === "update") {
+      const item = body.item || {};
+      const orig = body.original || {};
+      const rowIndex = findMatchingRow(sheet, item.id || orig.id, orig);
+      if (rowIndex > 1) {
+        sheet.getRange(rowIndex, 1, 1, 6).setValues([[
+          item.dataHora || "",
+          item.tipo || "Ganho",
+          item.categoria || "",
+          item.descricao || "",
+          parseMoneyBR(item.valor),
+          item.id || orig.id || Utilities.getUuid()
+        ]]);
+        return jsonResponse({ ok: true, action: "update", rowIndex });
+      }
+      return jsonResponse({ ok: false, error: "Linha não encontrada para atualizar." });
+    }
+
+    if (action === "delete") {
+      const target = body.item || {};
+      const rowIndex = findMatchingRow(sheet, target.id, target);
+      if (rowIndex > 1) {
+        sheet.deleteRow(rowIndex);
+        return jsonResponse({ ok: true, action: "delete", rowIndex });
+      }
+      return jsonResponse({ ok: false, error: "Linha não encontrada para remover." });
+    }
+
+    return jsonResponse({ ok: false, error: "Ação inválida: " + action });
+  } catch (err) {
+    return jsonResponse({ ok: false, error: err.message });
+  }
+}
+
+function findMatchingRow(sheet, targetId, fallbackObj) {
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return -1;
+  const values = sheet.getRange(2, 1, lastRow - 1, 6).getValues();
+
+  if (targetId) {
+    for (let i = 0; i < values.length; i++) {
+      if (String(values[i][5] || "").trim() === String(targetId).trim()) {
+        return i + 2;
+      }
+    }
+  }
+
+  if (fallbackObj) {
+    const fDt = String(fallbackObj.dataHora || "").trim();
+    const fTipo = String(fallbackObj.tipo || "").trim();
+    const fCat = String(fallbackObj.categoria || "").trim();
+    const fDesc = String(fallbackObj.descricao || "").trim();
+    const fVal = parseMoneyBR(fallbackObj.valor);
+
+    for (let i = 0; i < values.length; i++) {
+      const rDt = formatDateTimeBR(values[i][0]);
+      const rTipo = String(values[i][1] || "").trim();
+      const rCat = String(values[i][2] || "").trim();
+      const rDesc = String(values[i][3] || "").trim();
+      const rVal = parseMoneyBR(values[i][4]);
+      if (
+        (!fDt || rDt === fDt) &&
+        (!fTipo || rTipo === fTipo) &&
+        (!fCat || rCat === fCat) &&
+        (!fDesc || rDesc === fDesc) &&
+        Math.abs(rVal - fVal) < 0.001
+      ) {
+        return i + 2;
+      }
+    }
+  }
+  return -1;
+}
+
+function jsonResponse(obj) {
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}`;
+
+    // =========================================================================
+    // LOGOS SVG (99, UBER, MERCADO LIVRE, SHOPEE, AMAZON, ENTREGAS, ESTAB.)
+    // =========================================================================
+    const GANHO_ORIGENS = [
+      { value: "Uber", label: "Uber", logoKey: "uber" },
+      { value: "99", label: "99", logoKey: "99" },
+      { value: "Entregas", label: "Entregas", logoKey: "entregas" },
+      { value: "Mercado Livre", label: "Mercado Livre", logoKey: "ml" },
+      { value: "Shopee", label: "Shopee", logoKey: "shopee" },
+      { value: "Amazon", label: "Amazon", logoKey: "amazon" },
+      { value: "Outros", label: "Outros", logoKey: "outros" },
+    ];
+
+    const GASTO_ESTABELECIMENTOS = [
+      { value: "Posto de Combustível", label: "Posto", logoKey: "posto" },
+      { value: "Restaurante / Lanchonete", label: "Restaurante", logoKey: "restaurante" },
+      { value: "Oficina / Autopeças", label: "Oficina", logoKey: "oficina" },
+      { value: "Mercado / Conveniência", label: "Mercado", logoKey: "mercado" },
+      { value: "Pedágio / Estacionamento", label: "Estacionamento", logoKey: "estacionamento" },
+      { value: "Lava-Rápido", label: "Lava-Rápido", logoKey: "lavarapido" },
+    ];
+
+    function normalizarChaveLogo(categoria = "") {
+      const c = String(categoria).toLowerCase();
+      if (c.includes("uber")) return "uber";
+      if (c.includes("99")) return "99";
+      if (c.includes("mercado livre") || c === "ml") return "ml";
+      if (c.includes("shopee")) return "shopee";
+      if (c.includes("amazon")) return "amazon";
+      if (c.includes("entrega")) return "entregas";
+      if (c.includes("posto") || c.includes("combust")) return "posto";
+      if (c.includes("restaurante") || c.includes("lanche") || c.includes("almo")) return "restaurante";
+      if (c.includes("oficina") || c.includes("peça") || c.includes("mecân")) return "oficina";
+      if (c.includes("mercado") || c.includes("conveni")) return "mercado";
+      if (c.includes("pedágio") || c.includes("estacion")) return "estacionamento";
+      if (c.includes("lava")) return "lavarapido";
+      return "outros";
+    }
+
+    function obterLogoSVG(categoriaOrKey, size = 20) {
+      const key = GANHO_ORIGENS.some(x => x.logoKey === categoriaOrKey) || GASTO_ESTABELECIMENTOS.some(x => x.logoKey === categoriaOrKey) || categoriaOrKey === "outros"
+        ? categoriaOrKey
+        : normalizarChaveLogo(categoriaOrKey);
+
+      switch (key) {
+        case "uber":
+          return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-label="Uber">
+            <rect width="24" height="24" rx="5" fill="#09090b"/>
+            <path d="M5.5 12H13.5M13.5 9.5A2.5 2.5 0 1 1 13.5 14.5A2.5 2.5 0 1 1 13.5 9.5Z" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>`;
+
+        case "99":
+          return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-label="99">
+            <rect width="24" height="24" rx="5" fill="#FFCC00"/>
+            <text x="12" y="15.5" text-anchor="middle" fill="#18181b" font-family="Geist, sans-serif" font-weight="800" font-size="11.5" letter-spacing="-0.6">99</text>
+          </svg>`;
+
+        case "ml":
+          // Emblema clássico do Mercado Livre: círculo amarelo com aperto de mãos azul-royal
+          return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-label="Mercado Livre">
+            <circle cx="12" cy="12" r="11" fill="#FFE600"/>
+            <path d="M4.8 11.4C6.5 9.6 8.6 9.3 10.6 10.5L12 11.4L13.4 10.5C15.4 9.3 17.5 9.6 19.2 11.4" stroke="#2D3277" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M6.8 13.3L9.8 15.2C10.5 15.6 11.3 15.5 11.9 14.9L12.5 14.3" stroke="#2D3277" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M17.2 13.3L14.2 15.2C13.5 15.6 12.7 15.5 12.1 14.9L10.8 13.6" stroke="#2D3277" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>`;
+
+        case "shopee":
+          return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-label="Shopee">
+            <rect width="24" height="24" rx="5" fill="#EE4D2D"/>
+            <path d="M8.2 9.5V8.2a3.8 3.8 0 0 1 7.6 0v1.3M6.2 9.5h11.6l-.8 9.2a1.4 1.4 0 0 1-1.4 1.3H8.4a1.4 1.4 0 0 1-1.4-1.3l-.8-9.2Z" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M13.8 12.4c0-.9-.8-1.4-1.8-1.4s-1.8.5-1.8 1.3c0 1.8 3.6 1.2 3.6 3.1 0 .9-.8 1.5-1.9 1.5-1.1 0-1.9-.6-2-1.5" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>`;
+
+        case "amazon":
+          return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-label="Amazon">
+            <rect width="24" height="24" rx="5" fill="#18181b"/>
+            <path d="M8.5 9.2c1.2-.8 2.8-.9 4-.2 1.1.6 1.5 1.8 1.2 3.1l-.4 1.9" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M6.2 16.2c3.4 2.2 8.2 2.3 11.8.2" stroke="#FF9900" stroke-width="2" stroke-linecap="round"/>
+            <path d="M16.4 15.3l2 .8-.9 1.9" stroke="#FF9900" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>`;
+
+        case "entregas":
+          return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-label="Entregas">
+            <rect width="24" height="24" rx="5" fill="#16a34a"/>
+            <path d="M12 3.5L20 8v8l-8 4.5L4 16V8l8-4.5Z" stroke="#ffffff" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M4 8l8 4.5L20 8M12 12.5V20.5" stroke="#ffffff" stroke-width="1.8" stroke-linejoin="round"/>
+          </svg>`;
+
+        case "posto":
+          return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-label="Posto de Combustível">
+            <rect width="24" height="24" rx="5" fill="#dc2626"/>
+            <path d="M6 19V6.5A1.5 1.5 0 0 1 7.5 5h6A1.5 1.5 0 0 1 15 6.5V19M5 19h11M8 8.5h4.5" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M15 9.5l2.5 2.5v4.5a1.5 1.5 0 0 0 3 0V10.8L18 8.3" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>`;
+
+        case "restaurante":
+          return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-label="Restaurante">
+            <rect width="24" height="24" rx="5" fill="#ea580c"/>
+            <path d="M7 5v6m2.5-6v6M7 8h2.5M8.25 11v8M16 5c0 3-1.5 4.5-1.5 7v7" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>`;
+
+        case "oficina":
+          return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-label="Oficina">
+            <rect width="24" height="24" rx="5" fill="#52525b"/>
+            <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>`;
+
+        case "mercado":
+          return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-label="Mercado">
+            <rect width="24" height="24" rx="5" fill="#2563eb"/>
+            <path d="M5 7h2l1.8 8.5h8.7L19 9.5H8M10 19a1 1 0 1 0 0-2 1 1 0 0 0 0 2Zm6.5 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>`;
+
+        case "estacionamento":
+          return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-label="Estacionamento">
+            <rect width="24" height="24" rx="5" fill="#0284c7"/>
+            <path d="M9 17V7h4.2a3.3 3.3 0 0 1 0 6.6H9" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>`;
+
+        case "lavarapido":
+          return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-label="Lava-Rápido">
+            <rect width="24" height="24" rx="5" fill="#0d9488"/>
+            <path d="M12 4.5C12 4.5 6.5 11 6.5 15a5.5 5.5 0 0 0 11 0C17.5 11 12 4.5 12 4.5Z" stroke="#ffffff" stroke-width="1.8" stroke-linejoin="round"/>
+          </svg>`;
+
+        default:
+          return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-label="Outros">
+            <rect width="24" height="24" rx="5" fill="#3f3f46"/>
+            <circle cx="8" cy="12" r="1.4" fill="#ffffff"/>
+            <circle cx="12" cy="12" r="1.4" fill="#ffffff"/>
+            <circle cx="16" cy="12" r="1.4" fill="#ffffff"/>
+          </svg>`;
+      }
+    }
+
+    // =========================================================================
+    // ESTADO EM MEMÓRIA (SEM LOCALSTORAGE PARA DADOS FINANCEIROS)
+    // =========================================================================
+    let state = {
+      items: [],
+      formType: "Ganho",
+      selectedCategory: "Uber",
+      filterType: "Todos",
+      isDark: true,
+      scriptUrl: DEFAULT_WEB_APP_URL,
+      isSyncing: false,
+      lastSync: null,
+    };
+
+    let charts = {
+      cashflow: null,
+      origin: null,
+      establishment: null,
+    };
+
+    // =========================================================================
+    // TEMA BLACK & WHITE
+    // =========================================================================
+    function applyTheme(dark) {
+      state.isDark = Boolean(dark);
+      const htmlEl = document.documentElement;
+      if (state.isDark) {
+        htmlEl.classList.add("dark");
+      } else {
+        htmlEl.classList.remove("dark");
+      }
+
+      document.getElementById("themeLabel").textContent = state.isDark ? "White" : "Black";
+      document.getElementById("themeIconWrap").innerHTML = state.isDark
+        ? `<svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>`
+        : `<svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`;
+
+      renderCharts();
+    }
+
+    function toggleTheme() {
+      applyTheme(!state.isDark);
+    }
+
+    // =========================================================================
+    // DATA / HORA & MOEDA
+    // =========================================================================
+    function updateClock() {
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, "0");
+      const formatted = `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+      document.getElementById("liveClock").textContent = formatted;
+    }
+
+    function setNowDateTime(inputId = "dateTimeInput") {
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, "0");
+      const localISO = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+      document.getElementById(inputId).value = localISO;
+    }
+
+    function isoToBRDateTime(isoVal) {
+      if (!isoVal) {
+        const now = new Date();
+        const pad = (n) => String(n).padStart(2, "0");
+        return `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+      }
+      const clean = isoVal.replace("T", " ");
+      const [datePart, timePart = "00:00:00"] = clean.split(" ");
+      const [y, m, d] = datePart.split("-");
+      const timeWithSec = timePart.length === 5 ? `${timePart}:00` : timePart;
+      return `${d}/${m}/${y} ${timeWithSec}`;
+    }
+
+    function brDateTimeToISO(brVal) {
+      if (!brVal) return "";
+      const parts = String(brVal).trim().split(" ");
+      const dateParts = (parts[0] || "").split("/");
+      if (dateParts.length !== 3) return "";
+      const [d, m, y] = dateParts;
+      const t = parts[1] || "00:00:00";
+      const [hh = "00", mm = "00", ss = "00"] = t.split(":");
+      return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}T${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}:${String(ss).padStart(2, "0")}`;
+    }
+
+    function formatBRL(num) {
+      const val = Number(num) || 0;
+      return val.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    }
+
+    function parseMoneyInput(str) {
+      if (typeof str === "number") return str;
+      const digits = String(str || "").replace(/\D/g, "");
+      if (!digits) return 0;
+      return parseInt(digits, 10) / 100;
+    }
+
+    function maskCurrencyInput(el) {
+      const cents = String(el.value || "").replace(/\D/g, "");
+      if (!cents) {
+        el.value = "";
+        return;
+      }
+      const num = parseInt(cents, 10) / 100;
+      el.value = num.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function setMoneyInputValue(el, num) {
+      const v = Number(num) || 0;
+      el.value = v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    // =========================================================================
+    // FORMULÁRIO PRINCIPAL
+    // =========================================================================
+    function setFormType(type) {
+      state.formType = type;
+      const isGanho = type === "Ganho";
+
+      const btnGanho = document.getElementById("btnTypeGanho");
+      const btnGasto = document.getElementById("btnTypeGasto");
+
+      if (isGanho) {
+        btnGanho.className = "flex items-center justify-center gap-2 rounded-md py-2 text-xs font-semibold transition-all bg-emerald-600 text-white shadow-sm";
+        btnGasto.className = "flex items-center justify-center gap-2 rounded-md py-2 text-xs font-semibold transition-all text-[var(--text-secondary)] hover:text-[var(--text-primary)]";
+        state.selectedCategory = GANHO_ORIGENS[0].value;
+      } else {
+        btnGasto.className = "flex items-center justify-center gap-2 rounded-md py-2 text-xs font-semibold transition-all bg-red-600 text-white shadow-sm";
+        btnGanho.className = "flex items-center justify-center gap-2 rounded-md py-2 text-xs font-semibold transition-all text-[var(--text-secondary)] hover:text-[var(--text-primary)]";
+        state.selectedCategory = GASTO_ESTABELECIMENTOS[0].value;
+      }
+
+      document.getElementById("categoryLabel").textContent = isGanho ? "Origem do Ganho" : "Tipo de Estabelecimento";
+      document.getElementById("descLabel").textContent = isGanho ? "Descrição da Rota / Corrida" : "O que comprou";
+      document.getElementById("descInput").placeholder = isGanho
+        ? "Ex.: Rota Zona Oeste / Corrida Centro"
+        : "Ex.: Gasolina, almoço, troca de óleo, água...";
+      document.getElementById("quickChipsBox").classList.toggle("hidden", isGanho);
+
+      const submitBtn = document.getElementById("submitBtn");
+      const submitBtnText = document.getElementById("submitBtnText");
+      if (isGanho) {
+        submitBtn.className = "mt-2 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60";
+        submitBtnText.textContent = "Registrar Ganho na Planilha";
+      } else {
+        submitBtn.className = "mt-2 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-60";
+        submitBtnText.textContent = "Registrar Gasto na Planilha";
+      }
+
+      renderCategoryButtons();
+      updateActiveBadge();
+    }
+
+    function renderCategoryButtons() {
+      const list = state.formType === "Ganho" ? GANHO_ORIGENS : GASTO_ESTABELECIMENTOS;
+      const grid = document.getElementById("categoryGrid");
+      const select = document.getElementById("categorySelect");
+
+      select.innerHTML = list.map(item => `<option value="${item.value}">${item.label}</option>`).join("");
+      select.value = state.selectedCategory;
+
+      grid.innerHTML = list.map(item => {
+        const selected = item.value === state.selectedCategory;
+        const activeRing = state.formType === "Ganho"
+          ? "border-emerald-500 bg-emerald-500/10 text-[var(--text-primary)]"
+          : "border-red-500 bg-red-500/10 text-[var(--text-primary)]";
+
+        return `
+          <button type="button" onclick="selectCategory('${item.value.replace(/'/g, "\'")}')"
+            class="flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs font-medium transition-all ${
+              selected
+                ? activeRing
+                : "border-[var(--border-color)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            }">
+            <span class="shrink-0">${obterLogoSVG(item.logoKey, 18)}</span>
+            <span class="truncate">${item.label}</span>
+          </button>
+        `;
+      }).join("");
+    }
+
+    function selectCategory(val) {
+      state.selectedCategory = val;
+      document.getElementById("categorySelect").value = val;
+      renderCategoryButtons();
+      updateActiveBadge();
+    }
+
+    function applyQuickExpense(establishment, itemDesc) {
+      if (state.formType !== "Gasto") setFormType("Gasto");
+      selectCategory(establishment);
+      document.getElementById("descInput").value = itemDesc;
+      document.getElementById("amountInput").focus();
+    }
+
+    function updateActiveBadge() {
+      const badge = document.getElementById("activeBadge");
+      const isGanho = state.formType === "Ganho";
+      badge.className = isGanho
+        ? "inline-flex items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-500"
+        : "inline-flex items-center gap-1.5 rounded-md border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-xs font-medium text-red-500";
+      document.getElementById("activeBadgeIcon").innerHTML = obterLogoSVG(state.selectedCategory, 14);
+      document.getElementById("activeBadgeText").textContent = `${state.formType} · ${state.selectedCategory}`;
+    }
+
+    // =========================================================================
+    // INTEGRAÇÃO COM GOOGLE PLANILHAS (FONTE DE VERDADE)
+    // =========================================================================
+    function setStatus(message, tone = "neutral") {
+      const bar = document.getElementById("statusBar");
+      const dot = document.getElementById("statusDot");
+      const text = document.getElementById("statusText");
+      const syncLbl = document.getElementById("lastSyncText");
+
+      bar.classList.remove("hidden");
+      bar.classList.add("flex");
+      text.textContent = message;
+
+      if (tone === "success") {
+        dot.className = "h-2 w-2 rounded-full bg-emerald-500";
+      } else if (tone === "error") {
+        dot.className = "h-2 w-2 rounded-full bg-red-500";
+      } else if (tone === "sync") {
+        dot.className = "h-2 w-2 rounded-full bg-amber-500 animate-pulse";
+      } else {
+        dot.className = "h-2 w-2 rounded-full bg-zinc-400";
+      }
+
+      if (state.lastSync) {
+        syncLbl.textContent = `Última leitura: ${state.lastSync}`;
+      }
+    }
+
+    function updateConnectionUI() {
+      const hasUrl = Boolean(state.scriptUrl && state.scriptUrl.trim());
+      document.getElementById("setupBanner").classList.toggle("hidden", hasUrl);
+      document.getElementById("configStatusLabel").textContent = hasUrl ? "Planilha Conectada" : "Conectar Planilha";
+      document.getElementById("scriptUrlInput").value = state.scriptUrl || "";
+    }
+
+    function openConfigModal() {
+      document.getElementById("scriptUrlInput").value = state.scriptUrl || "";
+      document.getElementById("configModal").classList.remove("hidden");
+      document.getElementById("configModal").classList.add("flex");
+    }
+
+    function closeConfigModal() {
+      document.getElementById("configModal").classList.add("hidden");
+      document.getElementById("configModal").classList.remove("flex");
+    }
+
+    function saveScriptUrl() {
+      const url = document.getElementById("scriptUrlInput").value.trim();
+      if (url && !url.startsWith("https://script.google.com/")) {
+        setStatus("Insira uma URL válida do Google Apps Script iniciando com https://script.google.com/", "error");
+        return;
+      }
+      state.scriptUrl = url;
+      updateConnectionUI();
+      closeConfigModal();
+      if (url) {
+        syncFromSheet(true);
+      } else {
+        state.items = [];
+        refreshAllViews();
+        setStatus("URL removida. Nenhum dado local é mantido.", "neutral");
+      }
+    }
+
+    function copyAppsScriptCode() {
+      navigator.clipboard.writeText(APPS_SCRIPT_TEMPLATE).then(() => {
+        setStatus("Código do Apps Script copiado para a área de transferência.", "success");
+      });
+    }
+
+    function fetchSheetViaJSONP(url) {
+      return new Promise((resolve, reject) => {
+        const cbName = "gsheets_cb_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
+        const script = document.createElement("script");
+        const timeout = setTimeout(() => {
+          cleanup();
+          reject(new Error("Tempo esgotado ao ler a planilha do Google."));
+        }, 12000);
+
+        function cleanup() {
+          clearTimeout(timeout);
+          delete window[cbName];
+          if (script.parentNode) script.parentNode.removeChild(script);
+        }
+
+        window[cbName] = (data) => {
+          cleanup();
+          resolve(data);
+        };
+
+        script.onerror = () => {
+          cleanup();
+          reject(new Error("Falha ao carregar dados via Apps Script (verifique acesso 'Qualquer pessoa')."));
+        };
+
+        const sep = url.includes("?") ? "&" : "?";
+        script.src = `${url}${sep}callback=${cbName}&t=${Date.now()}`;
+        document.body.appendChild(script);
+      });
+    }
+
+    async function postSheetAction(payload) {
+      if (!state.scriptUrl) {
+        throw new Error("Conecte a URL do Google Apps Script antes de salvar na planilha.");
+      }
+      await fetch(state.scriptUrl, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload),
+      });
+    }
+
+    async function syncFromSheet(showFeedback = false) {
+      if (!state.scriptUrl) {
+        refreshAllViews();
+        return;
+      }
+      if (state.isSyncing) return;
+      state.isSyncing = true;
+      const icon = document.getElementById("refreshIcon");
+      icon.classList.add("animate-spin");
+      if (showFeedback) setStatus("Sincronizando lançamentos com a planilha...", "sync");
+
+      try {
+        const res = await fetchSheetViaJSONP(state.scriptUrl);
+        if (!res || res.ok === false) {
+          throw new Error((res && res.error) || "Resposta inválida do Apps Script.");
+        }
+        state.items = Array.isArray(res.items) ? res.items : [];
+        const now = new Date();
+        const pad = (n) => String(n).padStart(2, "0");
+        state.lastSync = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+        refreshAllViews();
+        if (showFeedback) {
+          setStatus(`Planilha sincronizada (${state.items.length} registro(s)).`, "success");
+        }
+      } catch (err) {
+        setStatus(err.message || "Erro ao sincronizar com a planilha.", "error");
+      } finally {
+        state.isSyncing = false;
+        icon.classList.remove("animate-spin");
+      }
+    }
+
+    // =========================================================================
+    // CRIAR, EDITAR E REMOVER LANÇAMENTOS (DIRETO NA PLANILHA)
+    // =========================================================================
+    async function handleCreateSubmit(e) {
+      e.preventDefault();
+      if (!state.scriptUrl) {
+        openConfigModal();
+        setStatus("Configure primeiro a URL do Google Apps Script para salvar na planilha.", "error");
+        return;
+      }
+
+      const desc = document.getElementById("descInput").value.trim();
+      const amount = parseMoneyInput(document.getElementById("amountInput").value);
+      const dtISO = document.getElementById("dateTimeInput").value;
+
+      if (!desc || amount <= 0) {
+        setStatus("Preencha uma descrição e um valor maior que R$ 0,00.", "error");
+        return;
+      }
+
+      const newItem = {
+        id: "tx-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7),
+        dataHora: isoToBRDateTime(dtISO),
+        tipo: state.formType,
+        categoria: state.selectedCategory,
+        descricao: desc,
+        valor: amount,
+      };
+
+      const submitBtn = document.getElementById("submitBtn");
+      submitBtn.disabled = true;
+      setStatus("Enviando lançamento para a planilha...", "sync");
+
+      try {
+        await postSheetAction({ action: "insert", item: newItem });
+        state.items.push(newItem);
+        refreshAllViews();
+
+        document.getElementById("descInput").value = "";
+        document.getElementById("amountInput").value = "";
+        setNowDateTime("dateTimeInput");
+
+        setStatus("Lançamento salvo na planilha! Atualizando leitura oficial...", "success");
+        setTimeout(() => syncFromSheet(false), 1400);
+      } catch (err) {
+        setStatus(err.message || "Erro ao salvar na planilha.", "error");
+      } finally {
+        submitBtn.disabled = false;
+      }
+    }
+
+    function openEditModal(id) {
+      const item = state.items.find(x => String(x.id) === String(id));
+      if (!item) return;
+
+      document.getElementById("editId").value = item.id;
+      document.getElementById("editOriginalDateTime").value = item.dataHora;
+      document.getElementById("editOriginalType").value = item.tipo;
+      document.getElementById("editOriginalCategory").value = item.categoria;
+      document.getElementById("editOriginalDesc").value = item.descricao;
+      document.getElementById("editOriginalAmount").value = item.valor;
+
+      document.getElementById("editType").value = item.tipo;
+      populateEditCategories(item.categoria);
+      document.getElementById("editDesc").value = item.descricao;
+      setMoneyInputValue(document.getElementById("editAmount"), item.valor);
+      document.getElementById("editDateTime").value = brDateTimeToISO(item.dataHora);
+      updateEditCategoryPreview();
+
+      document.getElementById("editModal").classList.remove("hidden");
+      document.getElementById("editModal").classList.add("flex");
+    }
+
+    function closeEditModal() {
+      document.getElementById("editModal").classList.add("hidden");
+      document.getElementById("editModal").classList.remove("flex");
+    }
+
+    function populateEditCategories(desiredValue = null) {
+      const t = document.getElementById("editType").value;
+      const list = t === "Ganho" ? GANHO_ORIGENS : GASTO_ESTABELECIMENTOS;
+      const sel = document.getElementById("editCategory");
+      sel.innerHTML = list.map(x => `<option value="${x.value}">${x.label} (${x.value})</option>`).join("");
+      if (desiredValue && list.some(x => x.value === desiredValue)) {
+        sel.value = desiredValue;
+      } else {
+        sel.value = list[0].value;
+      }
+      updateEditCategoryPreview();
+    }
+
+    function updateEditCategoryPreview() {
+      const cat = document.getElementById("editCategory").value;
+      document.getElementById("editCategoryLogo").innerHTML = obterLogoSVG(cat, 20);
+    }
+
+    async function handleEditSubmit(e) {
+      e.preventDefault();
+      if (!state.scriptUrl) {
+        setStatus("Conecte a URL do Google Apps Script para editar na planilha.", "error");
+        return;
+      }
+
+      const id = document.getElementById("editId").value;
+      const updatedItem = {
+        id,
+        tipo: document.getElementById("editType").value,
+        categoria: document.getElementById("editCategory").value,
+        descricao: document.getElementById("editDesc").value.trim(),
+        valor: parseMoneyInput(document.getElementById("editAmount").value),
+        dataHora: isoToBRDateTime(document.getElementById("editDateTime").value),
+      };
+
+      const originalItem = {
+        id,
+        tipo: document.getElementById("editOriginalType").value,
+        categoria: document.getElementById("editOriginalCategory").value,
+        descricao: document.getElementById("editOriginalDesc").value,
+        valor: Number(document.getElementById("editOriginalAmount").value) || 0,
+        dataHora: document.getElementById("editOriginalDateTime").value,
+      };
+
+      if (!updatedItem.descricao || updatedItem.valor <= 0) {
+        setStatus("Informe descrição e valor válido.", "error");
+        return;
+      }
+
+      closeEditModal();
+      setStatus("Atualizando lançamento na planilha...", "sync");
+
+      try {
+        await postSheetAction({ action: "update", item: updatedItem, original: originalItem });
+        state.items = state.items.map(x => (String(x.id) === String(id) ? { ...x, ...updatedItem } : x));
+        refreshAllViews();
+        setStatus("Lançamento atualizado na planilha! Conferindo dados...", "success");
+        setTimeout(() => syncFromSheet(false), 1400);
+      } catch (err) {
+        setStatus(err.message || "Erro ao atualizar na planilha.", "error");
+      }
+    }
+
+    async function handleDeleteItem(id) {
+      if (!state.scriptUrl) {
+        setStatus("Conecte a URL do Google Apps Script para remover da planilha.", "error");
+        return;
+      }
+      const target = state.items.find(x => String(x.id) === String(id));
+      if (!target) return;
+
+      const confirmMsg = `Remover este lançamento da planilha?
+
+${target.tipo} · ${target.categoria}
+${target.descricao}
+${formatBRL(target.valor)} (${target.dataHora})`;
+      if (!confirm(confirmMsg)) return;
+
+      setStatus("Removendo lançamento da planilha...", "sync");
+      try {
+        await postSheetAction({ action: "delete", item: target });
+        state.items = state.items.filter(x => String(x.id) !== String(id));
+        refreshAllViews();
+        setStatus("Lançamento removido da planilha! Conferindo dados...", "success");
+        setTimeout(() => syncFromSheet(false), 1400);
+      } catch (err) {
+        setStatus(err.message || "Erro ao remover da planilha.", "error");
+      }
+    }
+
+    // =========================================================================
+    // KPIS, HISTÓRICO E GRÁFICOS (CHART.JS)
+    // =========================================================================
+    function setFilterType(type) {
+      state.filterType = type;
+      ["Todos", "Ganho", "Gasto"].forEach(t => {
+        const btn = document.getElementById("filter" + t);
+        if (t === type) {
+          btn.className = "rounded-md px-2.5 py-1 font-medium bg-[var(--bg-card)] text-[var(--text-primary)] shadow-xs";
+        } else {
+          btn.className = "rounded-md px-2.5 py-1 font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]";
+        }
+      });
+      renderHistory();
+    }
+
+    function refreshAllViews() {
+      renderKPIs();
+      renderHistory();
+      renderCharts();
+    }
+
+    function renderKPIs() {
+      const ganhosItems = state.items.filter(x => x.tipo === "Ganho");
+      const gastosItems = state.items.filter(x => x.tipo === "Gasto");
+
+      const totalGanhos = ganhosItems.reduce((acc, x) => acc + (Number(x.valor) || 0), 0);
+      const totalGastos = gastosItems.reduce((acc, x) => acc + (Number(x.valor) || 0), 0);
+      const saldo = totalGanhos - totalGastos;
+      const margem = totalGanhos > 0 ? ((saldo / totalGanhos) * 100).toFixed(1) : "0.0";
+
+      document.getElementById("kpiGanhos").textContent = formatBRL(totalGanhos);
+      document.getElementById("kpiGanhosCount").textContent = `${ganhosItems.length} lançamento(s) de ganho`;
+
+      document.getElementById("kpiGastos").textContent = formatBRL(totalGastos);
+      document.getElementById("kpiGastosCount").textContent = `${gastosItems.length} lançamento(s) de gasto`;
+
+      const saldoEl = document.getElementById("kpiSaldo");
+      saldoEl.textContent = formatBRL(saldo);
+      saldoEl.className = `mt-3 font-mono text-2xl font-bold tracking-tight tabular-nums sm:text-3xl ${
+        saldo >= 0 ? "text-emerald-500" : "text-red-500"
+      }`;
+      document.getElementById("kpiMargem").textContent = `Margem líquida: ${margem}%`;
+    }
+
+    function renderHistory() {
+      const query = (document.getElementById("searchInput").value || "").trim().toLowerCase();
+      const tbody = document.getElementById("historyBody");
+
+      const filtered = [...state.items]
+        .reverse()
+        .filter(item => {
+          if (state.filterType !== "Todos" && item.tipo !== state.filterType) return false;
+          if (!query) return true;
+          const hay = `${item.dataHora} ${item.tipo} ${item.categoria} ${item.descricao} ${item.valor}`.toLowerCase();
+          return hay.includes(query);
+        });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="6" class="py-10 text-center text-xs text-[var(--text-muted)]">
+              ${state.scriptUrl ? "Nenhum lançamento encontrado na planilha para o filtro atual." : "Conecte a URL do Google Apps Script para visualizar e salvar seus lançamentos na planilha."}
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(item => {
+        const isGanho = item.tipo === "Ganho";
+        const badgeClass = isGanho
+          ? "bg-emerald-500/15 text-emerald-500 border-emerald-500/30"
+          : "bg-red-500/15 text-red-500 border-red-500/30";
+        const valueClass = isGanho ? "text-emerald-500" : "text-red-500";
+        const sign = isGanho ? "+" : "-";
+
+        return `
+          <tr class="transition hover:bg-[var(--bg-subtle)]">
+            <td class="py-3 pr-4 font-mono text-xs whitespace-nowrap tabular-nums text-[var(--text-secondary)]">${escapeHtml(item.dataHora)}</td>
+            <td class="py-3 px-3 whitespace-nowrap">
+              <span class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${badgeClass}">${escapeHtml(item.tipo)}</span>
+            </td>
+            <td class="py-3 px-3 whitespace-nowrap">
+              <div class="flex items-center gap-2">
+                <span class="shrink-0">${obterLogoSVG(item.categoria, 20)}</span>
+                <span class="text-xs font-medium">${escapeHtml(item.categoria)}</span>
+              </div>
+            </td>
+            <td class="py-3 px-3 text-xs text-[var(--text-primary)]">${escapeHtml(item.descricao)}</td>
+            <td class="py-3 px-3 text-right font-mono text-xs font-semibold whitespace-nowrap tabular-nums ${valueClass}">${sign} ${formatBRL(item.valor)}</td>
+            <td class="py-3 pl-3 text-right whitespace-nowrap">
+              <div class="inline-flex items-center gap-1.5">
+                <button onclick="openEditModal('${escapeHtml(item.id)}')" title="Editar lançamento" class="shadcn-btn inline-flex items-center gap-1 bg-[var(--bg-card)] px-2.5 py-1 text-xs font-medium">
+                  <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
+                  <span>Editar</span>
+                </button>
+                <button onclick="handleDeleteItem('${escapeHtml(item.id)}')" title="Remover lançamento" class="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-xs font-medium text-red-500 transition hover:bg-red-500/20">
+                  <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+                  <span>Excluir</span>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderCharts() {
+      if (typeof Chart === "undefined") return;
+
+      const textColor = state.isDark ? "#a1a1aa" : "#52525b";
+      const gridColor = state.isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.07)";
+      const tooltipBg = state.isDark ? "#09090b" : "#ffffff";
+      const tooltipText = state.isDark ? "#fafafa" : "#09090b";
+      const tooltipBorder = state.isDark ? "#27272a" : "#e4e4e7";
+
+      // 1. Ganhos vs Gastos por Dia
+      const dayMap = new Map();
+      state.items.forEach(item => {
+        const day = String(item.dataHora || "").split(" ")[0] || "Sem data";
+        if (!dayMap.has(day)) dayMap.set(day, { ganho: 0, gasto: 0 });
+        const entry = dayMap.get(day);
+        if (item.tipo === "Ganho") entry.ganho += Number(item.valor) || 0;
+        else entry.gasto += Number(item.valor) || 0;
+      });
+
+      const days = Array.from(dayMap.keys());
+      const ganhosByDay = days.map(d => dayMap.get(d).ganho);
+      const gastosByDay = days.map(d => dayMap.get(d).gasto);
+
+      if (charts.cashflow) charts.cashflow.destroy();
+      charts.cashflow = new Chart(document.getElementById("cashflowChart"), {
+        type: "bar",
+        data: {
+          labels: days.length ? days : ["Hoje"],
+          datasets: [
+            {
+              label: "Ganhos",
+              data: days.length ? ganhosByDay : [0],
+              backgroundColor: "#22c55e",
+              borderRadius: 6,
+            },
+            {
+              label: "Gastos",
+              data: days.length ? gastosByDay : [0],
+              backgroundColor: "#ef4444",
+              borderRadius: 6,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: tooltipBg,
+              titleColor: tooltipText,
+              bodyColor: tooltipText,
+              borderColor: tooltipBorder,
+              borderWidth: 1,
+              callbacks: {
+                label: (ctx) => `${ctx.dataset.label}: ${formatBRL(ctx.parsed.y)}`,
+              },
+            },
+          },
+          scales: {
+            x: { ticks: { color: textColor, font: { family: "Geist Mono", size: 11 } }, grid: { display: false } },
+            y: {
+              ticks: {
+                color: textColor,
+                font: { family: "Geist Mono", size: 11 },
+                callback: (v) => "R$ " + Number(v).toLocaleString("pt-BR"),
+              },
+              grid: { color: gridColor },
+            },
+          },
+        },
+      });
+
+      // 2. Ganhos por Origem
+      const originMap = new Map();
+      state.items.filter(x => x.tipo === "Ganho").forEach(item => {
+        const k = item.categoria || "Outros";
+        originMap.set(k, (originMap.get(k) || 0) + (Number(item.valor) || 0));
+      });
+      const originLabels = Array.from(originMap.keys());
+      const originValues = originLabels.map(k => originMap.get(k));
+      const greenPalette = ["#16a34a", "#22c55e", "#4ade80", "#15803d", "#86efac", "#059669", "#10b981"];
+
+      if (charts.origin) charts.origin.destroy();
+      charts.origin = new Chart(document.getElementById("originChart"), {
+        type: "doughnut",
+        data: {
+          labels: originLabels.length ? originLabels : ["Sem ganhos"],
+          datasets: [
+            {
+              data: originValues.length ? originValues : [1],
+              backgroundColor: originValues.length ? greenPalette.slice(0, originLabels.length) : [gridColor],
+              borderWidth: 1,
+              borderColor: tooltipBg,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: "bottom", labels: { color: textColor, font: { family: "Geist", size: 11 }, boxWidth: 10 } },
+            tooltip: {
+              backgroundColor: tooltipBg,
+              titleColor: tooltipText,
+              bodyColor: tooltipText,
+              borderColor: tooltipBorder,
+              borderWidth: 1,
+              callbacks: {
+                label: (ctx) => `${ctx.label}: ${formatBRL(ctx.parsed)}`,
+              },
+            },
+          },
+        },
+      });
+
+      // 3. Gastos por Estabelecimento
+      const estMap = new Map();
+      state.items.filter(x => x.tipo === "Gasto").forEach(item => {
+        const k = item.categoria || "Outros";
+        estMap.set(k, (estMap.get(k) || 0) + (Number(item.valor) || 0));
+      });
+      const estLabels = Array.from(estMap.keys());
+      const estValues = estLabels.map(k => estMap.get(k));
+
+      if (charts.establishment) charts.establishment.destroy();
+      charts.establishment = new Chart(document.getElementById("establishmentChart"), {
+        type: "bar",
+        data: {
+          labels: estLabels.length ? estLabels : ["Sem gastos"],
+          datasets: [
+            {
+              label: "Gastos",
+              data: estValues.length ? estValues : [0],
+              backgroundColor: "#ef4444",
+              borderRadius: 6,
+            },
+          ],
+        },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: tooltipBg,
+              titleColor: tooltipText,
+              bodyColor: tooltipText,
+              borderColor: tooltipBorder,
+              borderWidth: 1,
+              callbacks: {
+                label: (ctx) => `${ctx.label}: ${formatBRL(ctx.parsed.x)}`,
+              },
+            },
+          },
+          scales: {
+            x: {
+              ticks: {
+                color: textColor,
+                font: { family: "Geist Mono", size: 11 },
+                callback: (v) => "R$ " + Number(v).toLocaleString("pt-BR"),
+              },
+              grid: { color: gridColor },
+            },
+            y: { ticks: { color: textColor, font: { family: "Geist", size: 11 } }, grid: { display: false } },
+          },
+        },
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    // =========================================================================
+    // INICIALIZAÇÃO
+    // =========================================================================
+    document.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("headerLogo").innerHTML = obterLogoSVG("entregas", 20);
+      document.getElementById("appsScriptCode").textContent = APPS_SCRIPT_TEMPLATE;
+
+      updateClock();
+      setInterval(updateClock, 1000);
+      setNowDateTime("dateTimeInput");
+
+      applyTheme(true);
+      setFormType("Ganho");
+      updateConnectionUI();
+      refreshAllViews();
+
+      if (state.scriptUrl) {
+        syncFromSheet(false);
+      } else {
+        setStatus("Modo conectado exclusivamente à planilha: configure a URL do Apps Script para carregar e salvar.", "neutral");
+      }
+    });
+  </script>
+</body>
+</html>
