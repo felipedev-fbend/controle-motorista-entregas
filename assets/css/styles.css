@@ -1,0 +1,87 @@
+:root {
+  --bg-page: #ffffff;
+  --bg-card: #ffffff;
+  --bg-muted: #f4f4f5;
+  --bg-subtle: #fafafa;
+  --text-primary: #09090b;
+  --text-secondary: #52525b;
+  --text-muted: #71717a;
+  --border-color: #e4e4e7;
+  --ring-color: #18181b;
+}
+
+html.dark {
+  --bg-page: #000000;
+  --bg-card: #09090b;
+  --bg-muted: #18181b;
+  --bg-subtle: #111113;
+  --text-primary: #fafafa;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
+  --border-color: #27272a;
+  --ring-color: #fafafa;
+}
+
+body {
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  font-family: 'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.shadcn-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 0.75rem;
+}
+
+.shadcn-input {
+  background-color: var(--bg-page);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  border-radius: 0.5rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.shadcn-input:focus {
+  outline: none;
+  border-color: var(--ring-color);
+  box-shadow: 0 0 0 1px var(--ring-color);
+}
+
+.shadcn-btn {
+  border: 1px solid var(--border-color);
+  border-radius: 0.5rem;
+  transition: all 0.15s ease;
+}
+
+.shadcn-btn:hover {
+  background-color: var(--bg-muted);
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(113, 113, 122, 0.35);
+  border-radius: 9999px;
+}
+
+@media print {
+  header button,
+  #entryForm,
+  #setupBanner,
+  #statusBar,
+  td:last-child,
+  th:last-child {
+    display: none !important;
+  }
+}
