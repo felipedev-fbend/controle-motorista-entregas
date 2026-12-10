@@ -1,0 +1,12 @@
+{
+  "name": "Controle Financeiro — Motorista & Entregas",
+  "short_name": "Financeiro",
+  "description": "Ganhos e gastos de motorista e entregas salvos no Google Planilhas.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "lang": "pt-BR",
+  "icons": [{ "src": "assets/img/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
