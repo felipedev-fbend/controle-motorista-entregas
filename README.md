@@ -7,11 +7,13 @@ Painel para registrar **ganhos** (Uber, 99, Entregas, Mercado Livre, Shopee, Ama
 ## Funcionalidades
 
 - Lançar, editar e excluir ganhos e gastos (gravados na aba `Lançamentos`)
+- **Trabalho × Pessoal:** cada gasto é marcado como de trabalho (combustível, carro, celular…) ou pessoal (mercado, lazer, assinaturas…). O painel mostra Ganhos, Gastos do trabalho, **Lucro do trabalho** e Gastos pessoais, com a **sobra** no fim
+- Tipo de gasto livre (ex.: "Spotify") e sugestão automática do tipo pela descrição
 - Resumo por período: Hoje, 7 dias, Este mês, Tudo
 - Gráficos: ganhos vs. gastos por dia, ganhos por origem, gastos por estabelecimento
 - Busca e filtros no histórico + **exportar CSV** (abre no Excel/Planilhas)
 - Tema claro/escuro, funciona no celular e pode ser instalado na tela inicial
-- Aba opcional `Resumo Mensal` com fórmulas (menu **Controle Financeiro** na planilha)
+- Aba `Resumo Mensal` com fórmulas, separando trabalho e pessoal (menu **Controle Financeiro › Criar/atualizar aba Resumo Mensal** na planilha)
 
 ## Estrutura
 
@@ -38,7 +40,9 @@ manifest.webmanifest     # Instalação como app no celular
 
 > Ao alterar o `Code.gs`, use **Implantar › Gerenciar implantações › Editar › Nova versão** para manter a mesma URL.
 
-Colunas da aba `Lançamentos`: `Data e Hora | Tipo | Origem / Estabelecimento | O que comprou / Descrição | Valor (R$) | ID`.
+Colunas da aba `Lançamentos`: `Data e Hora | Tipo | Origem / Estabelecimento | O que comprou / Descrição | Valor (R$) | ID | Âmbito`.
+
+A coluna `Âmbito` (Trabalho/Pessoal) é criada sozinha. Linhas antigas sem âmbito são classificadas pelo tipo de gasto; para gravar isso na planilha use o menu **Controle Financeiro › Preencher Âmbito (Trabalho/Pessoal) vazio**.
 
 ## Publicar no GitHub Pages
 

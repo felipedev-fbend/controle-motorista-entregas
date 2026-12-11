@@ -115,51 +115,47 @@
       </div>
     </div>
 
-    <!-- KPI Summary Cards (3 Columns) -->
-    <section class="mb-6 grid grid-cols-1 gap-4 md:grid-cols-3">
-      <!-- Total Ganhos -->
+    <!-- KPIs: trabalho (ganhos, gastos, lucro) e pessoal -->
+    <section class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <div class="shadcn-card p-5">
         <div class="flex items-center justify-between">
-          <span class="text-xs font-medium uppercase tracking-wider text-[var(--text-secondary)]">Total de Ganhos</span>
+          <span class="text-xs font-medium uppercase tracking-wider text-[var(--text-secondary)]">Ganhos</span>
           <span class="inline-flex h-7 w-7 items-center justify-center rounded-md bg-emerald-500/15 text-emerald-500">
-            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
-              <polyline points="16 7 22 7 22 13" />
-            </svg>
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17" /><polyline points="16 7 22 7 22 13" /></svg>
           </span>
         </div>
-        <div id="kpiGanhos" class="mt-3 font-mono text-2xl font-bold tracking-tight text-emerald-500 tabular-nums sm:text-3xl">R$ 0,00</div>
-        <p id="kpiGanhosCount" class="mt-1 text-xs text-[var(--text-muted)]">0 lançamentos de ganho</p>
+        <div id="kpiGanhos" class="mt-3 font-mono text-2xl font-bold tracking-tight tabular-nums text-emerald-500">R$ 0,00</div>
+        <p id="kpiGanhosCount" class="mt-1 text-xs text-[var(--text-muted)]">0 lançamento(s)</p>
       </div>
-
-      <!-- Total Gastos -->
       <div class="shadcn-card p-5">
         <div class="flex items-center justify-between">
-          <span class="text-xs font-medium uppercase tracking-wider text-[var(--text-secondary)]">Total de Gastos</span>
+          <span class="text-xs font-medium uppercase tracking-wider text-[var(--text-secondary)]">Gastos do Trabalho</span>
           <span class="inline-flex h-7 w-7 items-center justify-center rounded-md bg-red-500/15 text-red-500">
-            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="22 17 13.5 8.5 8.5 13.5 2 7" />
-              <polyline points="16 17 22 17 22 11" />
-            </svg>
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 16v-3l1.6-4.2A1.5 1.5 0 0 1 8 8h8a1.5 1.5 0 0 1 1.4 1l1.6 4v3M5 16h14M5 16v2M19 16v2M5 13h14"/></svg>
           </span>
         </div>
-        <div id="kpiGastos" class="mt-3 font-mono text-2xl font-bold tracking-tight text-red-500 tabular-nums sm:text-3xl">R$ 0,00</div>
-        <p id="kpiGastosCount" class="mt-1 text-xs text-[var(--text-muted)]">0 lançamentos de gasto</p>
+        <div id="kpiGastosTrabalho" class="mt-3 font-mono text-2xl font-bold tracking-tight tabular-nums text-red-500">R$ 0,00</div>
+        <p id="kpiGastosTrabalhoCount" class="mt-1 text-xs text-[var(--text-muted)]">0 lançamento(s)</p>
       </div>
-
-      <!-- Saldo Líquido -->
       <div class="shadcn-card p-5">
         <div class="flex items-center justify-between">
-          <span class="text-xs font-medium uppercase tracking-wider text-[var(--text-secondary)]">Saldo Líquido</span>
+          <span class="text-xs font-medium uppercase tracking-wider text-[var(--text-secondary)]">Lucro do Trabalho</span>
           <span class="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border-color)] bg-[var(--bg-muted)] text-[var(--text-primary)]">
-            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="12" x2="12" y1="2" y2="22" />
-              <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
-            </svg>
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" x2="12" y1="2" y2="22" /><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></svg>
           </span>
         </div>
-        <div id="kpiSaldo" class="mt-3 font-mono text-2xl font-bold tracking-tight tabular-nums sm:text-3xl">R$ 0,00</div>
-        <p id="kpiMargem" class="mt-1 text-xs text-[var(--text-muted)]">Margem líquida: 0,0%</p>
+        <div id="kpiLucro" class="mt-3 font-mono text-2xl font-bold tracking-tight tabular-nums ">R$ 0,00</div>
+        <p id="kpiMargem" class="mt-1 text-xs text-[var(--text-muted)]">Ganhos − gastos do trabalho</p>
+      </div>
+      <div class="shadcn-card p-5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium uppercase tracking-wider text-[var(--text-secondary)]">Gastos Pessoais</span>
+          <span class="inline-flex h-7 w-7 items-center justify-center rounded-md bg-amber-500/15 text-amber-500">
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 11.5L12 5l7.5 6.5M6.5 10v9h11v-9"/></svg>
+          </span>
+        </div>
+        <div id="kpiGastosPessoais" class="mt-3 font-mono text-2xl font-bold tracking-tight tabular-nums text-amber-500">R$ 0,00</div>
+        <p id="kpiSobra" class="mt-1 text-xs text-[var(--text-muted)]">Sobra depois do pessoal: R$ 0,00</p>
       </div>
     </section>
 
@@ -200,6 +196,16 @@
             <div id="categoryGrid" class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3"></div>
             <select id="categorySelect" class="sr-only"></select>
             <input id="categoryCustomInput" type="text" maxlength="60" oninput="handleCustomCategoryInput(this)" placeholder="Não está na lista? Digite aqui (ex.: Spotify, Barbeiro...)" class="shadcn-input mt-2 w-full px-3 py-2 text-xs" />
+          </div>
+
+          <!-- Âmbito do gasto: Trabalho x Pessoal -->
+          <div id="ambitoBox" class="hidden">
+            <label class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Esse gasto é de…</label>
+            <div class="grid grid-cols-2 gap-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--bg-muted)] p-1">
+              <button type="button" id="btnAmbitoTrabalho" onclick="setFormAmbito('Trabalho')">Trabalho</button>
+              <button type="button" id="btnAmbitoPessoal" onclick="setFormAmbito('Pessoal')">Pessoal</button>
+            </div>
+            <p class="mt-1 text-[11px] text-[var(--text-muted)]">Trabalho: o que você gasta para rodar (combustível, carro, celular). Pessoal: sua vida fora do trabalho.</p>
           </div>
 
           <!-- Quick Chips for Gasto -->
@@ -259,14 +265,17 @@
           <div class="mb-4 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
             <div>
               <h2 class="text-base font-semibold tracking-tight">Ganhos vs. Gastos por Dia</h2>
-              <p class="text-xs text-[var(--text-secondary)]">Comparativo diário em verde (ganhos) e vermelho (gastos).</p>
+              <p class="text-xs text-[var(--text-secondary)]">Verde: ganhos · vermelho: gastos do trabalho · amarelo: gastos pessoais.</p>
             </div>
             <div class="flex items-center gap-3 text-xs font-medium">
               <span class="inline-flex items-center gap-1.5 text-emerald-500">
                 <span class="h-2.5 w-2.5 rounded-sm bg-emerald-500"></span>Ganhos
               </span>
               <span class="inline-flex items-center gap-1.5 text-red-500">
-                <span class="h-2.5 w-2.5 rounded-sm bg-red-500"></span>Gastos
+                <span class="h-2.5 w-2.5 rounded-sm bg-red-500"></span>Trabalho
+              </span>
+              <span class="inline-flex items-center gap-1.5 text-amber-500">
+                <span class="h-2.5 w-2.5 rounded-sm bg-amber-500"></span>Pessoal
               </span>
             </div>
           </div>
@@ -289,8 +298,8 @@
 
           <div class="shadcn-card p-5">
             <div class="mb-3">
-              <h3 class="text-sm font-semibold tracking-tight">Gastos por Estabelecimento</h3>
-              <p class="text-xs text-[var(--text-secondary)]">Onde o dinheiro está saindo no dia a dia.</p>
+              <h3 class="text-sm font-semibold tracking-tight">Gastos por Tipo</h3>
+              <p class="text-xs text-[var(--text-secondary)]">Vermelho: trabalho · amarelo: pessoal.</p>
             </div>
             <div class="h-52 w-full">
               <canvas id="establishmentChart"></canvas>
@@ -312,7 +321,8 @@
           <div class="inline-flex rounded-lg border border-[var(--border-color)] bg-[var(--bg-muted)] p-0.5 text-xs">
             <button onclick="setFilterType('Todos')" id="filterTodos" class="rounded-md px-2.5 py-1 font-medium bg-[var(--bg-card)] text-[var(--text-primary)] shadow-xs">Todos</button>
             <button onclick="setFilterType('Ganho')" id="filterGanho" class="rounded-md px-2.5 py-1 font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]">Ganhos</button>
-            <button onclick="setFilterType('Gasto')" id="filterGasto" class="rounded-md px-2.5 py-1 font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]">Gastos</button>
+            <button onclick="setFilterType('GastoTrabalho')" id="filterGastoTrabalho" class="rounded-md px-2.5 py-1 font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]">Gastos trabalho</button>
+            <button onclick="setFilterType('GastoPessoal')" id="filterGastoPessoal" class="rounded-md px-2.5 py-1 font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]">Gastos pessoais</button>
           </div>
           <input id="searchInput" type="text" oninput="renderHistory()" placeholder="Buscar origem, item ou estabelecimento..." class="shadcn-input w-full px-3 py-1.5 text-xs sm:w-60" />
           <button onclick="exportCSV()" title="Baixar os lançamentos filtrados em CSV" class="shadcn-btn inline-flex items-center gap-1.5 bg-[var(--bg-card)] px-3 py-1.5 text-xs font-medium">
@@ -362,7 +372,7 @@
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <label for="editType" class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Tipo</label>
-            <select id="editType" onchange="populateEditCategories()" class="shadcn-input w-full px-3 py-2 text-sm">
+            <select id="editType" onchange="onEditTypeChange()" class="shadcn-input w-full px-3 py-2 text-sm">
               <option value="Ganho">Ganho</option>
               <option value="Gasto">Gasto</option>
             </select>
@@ -375,6 +385,13 @@
               <select id="editCategory" onchange="updateEditCategoryPreview()" class="shadcn-input w-full px-3 py-2 text-sm"></select>
             </div>
             <input id="editCategoryCustom" type="text" maxlength="60" oninput="updateEditCategoryPreview()" placeholder="Digite o tipo (ex.: Spotify)" class="shadcn-input mt-2 hidden w-full px-3 py-2 text-sm" />
+            <div id="editAmbitoBox" class="mt-2">
+              <label for="editAmbito" class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Gasto de</label>
+              <select id="editAmbito" class="shadcn-input w-full px-3 py-2 text-sm">
+                <option value="Trabalho">Trabalho</option>
+                <option value="Pessoal">Pessoal</option>
+              </select>
+            </div>
           </div>
         </div>
 
