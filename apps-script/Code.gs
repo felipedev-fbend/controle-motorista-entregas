@@ -12,12 +12,18 @@
  *
  * Abas usadas:
  *   - "Lançamentos": um registro por linha (fonte de verdade).
- *   - "Resumo Mensal": gerada automaticamente com fórmulas para a consultora.
+ *   - "Resumo Mensal": gerada pelo menu, separa Trabalho x Pessoal para a consultora.
  */
 
 const SHEET_NAME = "Lançamentos";
 const SUMMARY_SHEET_NAME = "Resumo Mensal";
-const HEADERS = ["Data e Hora", "Tipo", "Origem / Estabelecimento", "O que comprou / Descrição", "Valor (R$)", "ID"];
+const HEADERS = ["Data e Hora", "Tipo", "Origem / Estabelecimento", "O que comprou / Descrição", "Valor (R$)", "ID", "Âmbito"];
+
+// Gastos considerados de TRABALHO por padrão (o resto é PESSOAL). Ganhos são sempre Trabalho.
+const CATEGORIAS_TRABALHO = [
+  "Posto de Combustível", "Oficina / Autopeças", "Pedágio / Estacionamento", "Lava-Rápido",
+  "Parcela / Aluguel do Carro", "Seguro / IPVA / Documentos", "Celular / Internet",
+];
 const COLS = HEADERS.length;
 
 // ---------------------------------------------------------------------------
@@ -36,32 +42,58 @@ function getOrCreateSheet() {
     sheet.getRange("E:E").setNumberFormat("R$ #,##0.00");
     sheet.setColumnWidths(1, COLS, 170);
   }
+  // Planilhas criadas antes da separação Trabalho x Pessoal ganham o cabeçalho da coluna G.
+  if (String(sheet.getRange(1, COLS).getValue() || "").trim() === "") {
+    sheet.getRange(1, COLS).setValue(HEADERS[COLS - 1]).setFontWeight("bold").setBackground("#18181b").setFontColor("#fafafa");
+  }
   return sheet;
 }
 
-/** Cria (uma vez) a aba de resumo mensal com fórmulas que leem "Lançamentos". */
+/**
+ * (Re)cria a aba "Resumo Mensal" separando trabalho e pessoal:
+ * Ganhos | Gastos do trabalho | Lucro do trabalho | Gastos pessoais | Sobra | Margem do trabalho
+ */
 function setupResumoMensal() {
+  preencherAmbitoVazio();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  if (ss.getSheetByName(SUMMARY_SHEET_NAME)) return;
+  const old = ss.getSheetByName(SUMMARY_SHEET_NAME);
+  if (old) ss.deleteSheet(old);
   const s = ss.insertSheet(SUMMARY_SHEET_NAME);
-  s.getRange("A1:E1").setValues([["Mês (mm/aaaa)", "Ganhos", "Gastos", "Saldo", "Margem"]])
+  const L = "'" + SHEET_NAME + "'!";
+  s.getRange("A1:G1")
+    .setValues([["Mês (mm/aaaa)", "Ganhos", "Gastos do trabalho", "Lucro do trabalho", "Gastos pessoais", "Sobra", "Margem do trabalho"]])
     .setFontWeight("bold").setBackground("#18181b").setFontColor("#fafafa");
-  s.getRange("A2").setFormula(
-    "=SORT(UNIQUE(FILTER(MID('" + SHEET_NAME + "'!A2:A,4,7),'" + SHEET_NAME + "'!A2:A<>\"\")))"
-  );
+  s.getRange("A2").setFormula(`=SORT(UNIQUE(FILTER(MID(${L}A2:A,4,7),${L}A2:A<>"")))`);
+  const mes = (r) => `(MID(${L}$A$2:$A,4,7)=A${r})`;
   for (let r = 2; r <= 61; r++) {
-    s.getRange(r, 2).setFormula(
-      `=IF(A${r}="","",SUMPRODUCT((MID('${SHEET_NAME}'!$A$2:$A,4,7)=A${r})*('${SHEET_NAME}'!$B$2:$B="Ganho")*'${SHEET_NAME}'!$E$2:$E))`
-    );
-    s.getRange(r, 3).setFormula(
-      `=IF(A${r}="","",SUMPRODUCT((MID('${SHEET_NAME}'!$A$2:$A,4,7)=A${r})*('${SHEET_NAME}'!$B$2:$B="Gasto")*'${SHEET_NAME}'!$E$2:$E))`
-    );
+    s.getRange(r, 2).setFormula(`=IF(A${r}="","",SUMPRODUCT(${mes(r)}*(${L}$B$2:$B="Ganho")*${L}$E$2:$E))`);
+    s.getRange(r, 3).setFormula(`=IF(A${r}="","",SUMPRODUCT(${mes(r)}*(${L}$B$2:$B="Gasto")*(${L}$G$2:$G="Trabalho")*${L}$E$2:$E))`);
     s.getRange(r, 4).setFormula(`=IF(A${r}="","",B${r}-C${r})`);
-    s.getRange(r, 5).setFormula(`=IF(OR(A${r}="",B${r}=0),"",D${r}/B${r})`);
+    s.getRange(r, 5).setFormula(`=IF(A${r}="","",SUMPRODUCT(${mes(r)}*(${L}$B$2:$B="Gasto")*(${L}$G$2:$G="Pessoal")*${L}$E$2:$E))`);
+    s.getRange(r, 6).setFormula(`=IF(A${r}="","",D${r}-E${r})`);
+    s.getRange(r, 7).setFormula(`=IF(OR(A${r}="",B${r}=0),"",D${r}/B${r})`);
   }
-  s.getRange("B:D").setNumberFormat("R$ #,##0.00");
-  s.getRange("E:E").setNumberFormat("0.0%");
+  s.getRange("B:F").setNumberFormat("R$ #,##0.00");
+  s.getRange("G:G").setNumberFormat("0.0%");
   s.setFrozenRows(1);
+}
+
+/** Preenche a coluna Âmbito das linhas antigas usando o padrão de cada categoria. */
+function preencherAmbitoVazio() {
+  const sheet = getOrCreateSheet();
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return 0;
+  const range = sheet.getRange(2, 1, lastRow - 1, COLS);
+  const values = range.getValues();
+  let n = 0;
+  const col = values.map(r => {
+    const atual = String(r[6] || "").trim();
+    if (atual === "Trabalho" || atual === "Pessoal") return [atual];
+    n++;
+    return [normalizeAmbito("", r[1], r[2])];
+  });
+  sheet.getRange(2, COLS, col.length, 1).setValues(col);
+  return n;
 }
 
 // ---------------------------------------------------------------------------
@@ -96,6 +128,16 @@ function sanitizeText(val, max) {
   return s;
 }
 
+function normalizeAmbito(val, tipo, categoria) {
+  if (normalizeTipo(tipo) === "Ganho") return "Trabalho";
+  const v = String(val || "").trim();
+  if (v === "Trabalho" || v === "Pessoal") return v;
+  const c = String(categoria || "").toLowerCase();
+  if (CATEGORIAS_TRABALHO.some(x => x.toLowerCase() === c)) return "Trabalho";
+  if (/posto|combust|gasolina|etanol|oficina|estacion|pedágio|lava|carro|parcela|seguro|ipva|celular|internet/.test(c)) return "Trabalho";
+  return "Pessoal";
+}
+
 function normalizeTipo(val) {
   return String(val || "").trim() === "Gasto" ? "Gasto" : "Ganho";
 }
@@ -108,6 +150,7 @@ function rowFromItem(item, id) {
     sanitizeText(item.descricao, 200),
     Math.abs(parseMoneyBR(item.valor)),
     id,
+    normalizeAmbito(item.ambito, item.tipo, item.categoria),
   ];
 }
 
@@ -135,8 +178,9 @@ function doGet(e) {
         const descricao = String(r[3] || "").trim();
         const valor = parseMoneyBR(r[4]);
         const id = String(r[5] || "").trim() || `row-${idx + 2}`;
+        const ambito = String(r[6] || "").trim();
         if (dataHora || tipo || categoria || descricao || valor > 0) {
-          rows.push({ id, rowNumber: idx + 2, dataHora, tipo: normalizeTipo(tipo), categoria, descricao, valor });
+          rows.push({ id, rowNumber: idx + 2, dataHora, tipo: normalizeTipo(tipo), categoria, descricao, valor, ambito });
         }
       });
     }
@@ -250,6 +294,7 @@ function findMatchingRow(sheet, targetId, fallbackObj) {
 function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu("Controle Financeiro")
-    .addItem("Criar aba Resumo Mensal", "setupResumoMensal")
+    .addItem("Criar/atualizar aba Resumo Mensal", "setupResumoMensal")
+    .addItem("Preencher Âmbito (Trabalho/Pessoal) vazio", "preencherAmbitoVazio")
     .addToUi();
 }
