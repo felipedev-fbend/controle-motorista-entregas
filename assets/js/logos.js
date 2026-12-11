@@ -20,6 +20,7 @@
       { value: "Parcela / Aluguel do Carro", label: "Parcela Carro", logoKey: "carro" },
       { value: "Seguro / IPVA / Documentos", label: "Seguro / IPVA", logoKey: "seguro" },
       { value: "Celular / Internet", label: "Celular", logoKey: "celular" },
+      { value: "Assinaturas / Streaming", label: "Assinaturas", logoKey: "assinatura" },
       { value: "Mercado / Supermercado", label: "Mercado", logoKey: "supermercado" },
       { value: "Mercado / Conveniência", label: "Conveniência", logoKey: "mercado" },
       { value: "Moradia / Contas da Casa", label: "Moradia", logoKey: "moradia" },
@@ -32,13 +33,14 @@
 
     function normalizarChaveLogo(categoria = "") {
       const c = String(categoria).toLowerCase();
+      if (/spotify|netflix|prime video|disney|hbo|deezer|globoplay|youtube premium|assinatura|streaming|mensalidade|icloud|google one/.test(c)) return "assinatura";
       if (c.includes("uber")) return "uber";
       if (c.includes("99")) return "99";
       if (c.includes("mercado livre") || c === "ml") return "ml";
       if (c.includes("shopee")) return "shopee";
       if (c.includes("amazon")) return "amazon";
       if (c.includes("entrega")) return "entregas";
-      if (c.includes("posto") || c.includes("combust")) return "posto";
+      if (c.includes("posto") || c.includes("combust") || c.includes("gasolina") || c.includes("etanol") || c.includes("diesel") || c.includes("gnv")) return "posto";
       if (c.includes("restaurante") || c.includes("lanche") || c.includes("almo")) return "restaurante";
       if (c.includes("oficina") || c.includes("peça") || c.includes("mecân")) return "oficina";
       if (c.includes("carro") || c.includes("parcela") || c.includes("financiamento")) return "carro";
@@ -46,7 +48,7 @@
       if (c.includes("celular") || c.includes("internet") || c.includes("recarga")) return "celular";
       if (c.includes("supermercado") || c.includes("compras do mês")) return "supermercado";
       if (c.includes("mercado") || c.includes("conveni")) return "mercado";
-      if (c.includes("moradia") || c.includes("casa") || c.includes("aluguel") || c.includes("luz") || c.includes("água")) return "moradia";
+      if (c.includes("moradia") || c.includes("casa") || c.includes("aluguel") || c.includes("conta de luz") || c.includes("conta de água") || c.includes("condomínio")) return "moradia";
       if (c.includes("saúde") || c.includes("saude") || c.includes("farmácia") || c.includes("farmacia") || c.includes("médic")) return "saude";
       if (c.includes("lazer") || c.includes("diversão") || c.includes("cinema")) return "lazer";
       if (c.includes("educa") || c.includes("curso")) return "educacao";
@@ -151,6 +153,12 @@
           return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-label="Seguro / IPVA">
             <rect width="24" height="24" rx="5" fill="#4f46e5"/>
             <path d="M12 4l7 3v5c0 4-3 6.5-7 8-4-1.5-7-4-7-8V7l7-3ZM9 12l2 2 4-4" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>`;
+
+        case "assinatura":
+          return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-label="Assinaturas">
+            <rect width="24" height="24" rx="5" fill="#16a34a"/>
+            <path d="M7 9.2c3.4-1 7.1-.7 10 .9M7.6 12.3c2.8-.8 5.8-.5 8.2.8M8.2 15.2c2.2-.6 4.5-.4 6.4.6" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round"/>
           </svg>`;
 
         case "celular":

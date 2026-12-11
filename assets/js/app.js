@@ -5,6 +5,8 @@
       items: [],
       formType: "Ganho",
       selectedCategory: "Uber",
+      customCategory: "",
+      categoryTouched: false,
       filterType: "Todos",
       periodFilter: "mes",
       isDark: readPref(PREFS_KEYS.theme, "dark") !== "light",
@@ -64,8 +66,11 @@
         btnGanho.className = "flex items-center justify-center gap-2 rounded-md py-2 text-xs font-semibold transition-all text-[var(--text-secondary)] hover:text-[var(--text-primary)]";
         state.selectedCategory = GASTO_ESTABELECIMENTOS[0].value;
       }
+      state.customCategory = "";
+      state.categoryTouched = false;
+      document.getElementById("categoryCustomInput").value = "";
 
-      document.getElementById("categoryLabel").textContent = isGanho ? "Origem do Ganho" : "Tipo de Estabelecimento";
+      document.getElementById("categoryLabel").textContent = isGanho ? "Origem do Ganho" : "Tipo de Gasto";
       document.getElementById("descLabel").textContent = isGanho ? "Descrição da Rota / Corrida" : "O que comprou";
       document.getElementById("descInput").placeholder = isGanho
         ? "Ex.: Rota Zona Oeste / Corrida Centro"
@@ -95,7 +100,7 @@
       select.value = state.selectedCategory;
 
       grid.innerHTML = list.map(item => {
-        const selected = item.value === state.selectedCategory;
+        const selected = !state.customCategory && item.value === state.selectedCategory;
         const activeRing = state.formType === "Ganho"
           ? "border-emerald-500 bg-emerald-500/10 text-[var(--text-primary)]"
           : "border-red-500 bg-red-500/10 text-[var(--text-primary)]";
@@ -108,14 +113,44 @@
                 : "border-[var(--border-color)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             }">
             <span class="shrink-0">${obterLogoSVG(item.logoKey, 18)}</span>
-            <span class="truncate">${item.label}</span>
+            <span class="min-w-0 truncate">${item.label}</span>
           </button>
         `;
       }).join("");
     }
 
-    function selectCategory(val) {
+    function getEffectiveCategory() {
+      return state.customCategory.trim() || state.selectedCategory;
+    }
+
+    // Digitar um tipo que não está na lista (ex.: "Spotify") substitui a seleção.
+    function handleCustomCategoryInput(el) {
+      state.customCategory = el.value.replace(/\s+/g, " ").slice(0, 60);
+      state.categoryTouched = Boolean(state.customCategory.trim());
+      renderCategoryButtons();
+      updateActiveBadge();
+    }
+
+    // Sugere o tipo a partir do que foi digitado na descrição, até a pessoa escolher um manualmente.
+    function suggestCategoryFromDescription(text) {
+      if (state.categoryTouched || state.customCategory.trim()) return;
+      const key = normalizarChaveLogo(text);
+      if (key === "outros") return;
+      const list = state.formType === "Ganho" ? GANHO_ORIGENS : GASTO_ESTABELECIMENTOS;
+      const match = list.find(x => x.logoKey === key);
+      if (match && match.value !== state.selectedCategory) {
+        state.selectedCategory = match.value;
+        document.getElementById("categorySelect").value = match.value;
+        renderCategoryButtons();
+        updateActiveBadge();
+      }
+    }
+
+    function selectCategory(val, manual = true) {
       state.selectedCategory = val;
+      state.customCategory = "";
+      document.getElementById("categoryCustomInput").value = "";
+      if (manual) state.categoryTouched = true;
       document.getElementById("categorySelect").value = val;
       renderCategoryButtons();
       updateActiveBadge();
@@ -134,8 +169,9 @@
       badge.className = isGanho
         ? "inline-flex items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-500"
         : "inline-flex items-center gap-1.5 rounded-md border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-xs font-medium text-red-500";
-      document.getElementById("activeBadgeIcon").innerHTML = obterLogoSVG(state.selectedCategory, 14);
-      document.getElementById("activeBadgeText").textContent = `${state.formType} · ${state.selectedCategory}`;
+      const cat = getEffectiveCategory();
+      document.getElementById("activeBadgeIcon").innerHTML = obterLogoSVG(cat, 14);
+      document.getElementById("activeBadgeText").textContent = `${state.formType} · ${cat}`;
     }
 
     // =========================================================================
@@ -326,7 +362,7 @@
         id: "tx-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7),
         dataHora: isoToBRDateTime(dtISO),
         tipo: state.formType,
-        categoria: state.selectedCategory,
+        categoria: getEffectiveCategory(),
         descricao: desc,
         valor: amount,
       };
@@ -340,6 +376,11 @@
         state.items.push(newItem);
         refreshAllViews();
 
+        state.customCategory = "";
+        state.categoryTouched = false;
+        document.getElementById("categoryCustomInput").value = "";
+        renderCategoryButtons();
+        updateActiveBadge();
         document.getElementById("descInput").value = "";
         document.getElementById("amountInput").value = "";
         setNowDateTime("dateTimeInput");
@@ -384,18 +425,37 @@
       const t = document.getElementById("editType").value;
       const list = t === "Ganho" ? GANHO_ORIGENS : GASTO_ESTABELECIMENTOS;
       const sel = document.getElementById("editCategory");
-      sel.innerHTML = list.map(x => `<option value="${x.value}">${x.label} (${x.value})</option>`).join("");
+      const customInput = document.getElementById("editCategoryCustom");
+      sel.innerHTML = list.map(x => `<option value="${escapeHtml(x.value)}">${escapeHtml(x.label)} (${escapeHtml(x.value)})</option>`).join("")
+        + `<option value="${CUSTOM_CATEGORY}">Outro (digitar)…</option>`;
       if (desiredValue && list.some(x => x.value === desiredValue)) {
         sel.value = desiredValue;
+        customInput.value = "";
+      } else if (desiredValue) {
+        // Tipo digitado livremente (ou que não existe na lista): mantém o texto.
+        sel.value = CUSTOM_CATEGORY;
+        customInput.value = desiredValue;
       } else {
         sel.value = list[0].value;
+        customInput.value = "";
       }
       updateEditCategoryPreview();
     }
 
+    const CUSTOM_CATEGORY = "__custom__";
+
+    function getEditCategoryValue() {
+      const sel = document.getElementById("editCategory").value;
+      if (sel !== CUSTOM_CATEGORY) return sel;
+      return document.getElementById("editCategoryCustom").value.replace(/\s+/g, " ").trim().slice(0, 60);
+    }
+
     function updateEditCategoryPreview() {
-      const cat = document.getElementById("editCategory").value;
-      document.getElementById("editCategoryLogo").innerHTML = obterLogoSVG(cat, 20);
+      const isCustom = document.getElementById("editCategory").value === CUSTOM_CATEGORY;
+      const customInput = document.getElementById("editCategoryCustom");
+      customInput.classList.toggle("hidden", !isCustom);
+      customInput.required = isCustom;
+      document.getElementById("editCategoryLogo").innerHTML = obterLogoSVG(getEditCategoryValue() || "outros", 20);
     }
 
     async function handleEditSubmit(e) {
@@ -409,7 +469,7 @@
       const updatedItem = {
         id,
         tipo: document.getElementById("editType").value,
-        categoria: document.getElementById("editCategory").value,
+        categoria: getEditCategoryValue(),
         descricao: document.getElementById("editDesc").value.trim(),
         valor: parseMoneyInput(document.getElementById("editAmount").value),
         dataHora: isoToBRDateTime(document.getElementById("editDateTime").value),
