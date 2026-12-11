@@ -12,24 +12,45 @@
     ];
 
     const GASTO_ESTABELECIMENTOS = [
-      { value: "Posto de Combustível", label: "Posto", logoKey: "posto" },
-      { value: "Restaurante / Lanchonete", label: "Restaurante", logoKey: "restaurante" },
-      { value: "Oficina / Autopeças", label: "Oficina", logoKey: "oficina" },
-      { value: "Pedágio / Estacionamento", label: "Estacionamento", logoKey: "estacionamento" },
-      { value: "Lava-Rápido", label: "Lava-Rápido", logoKey: "lavarapido" },
-      { value: "Parcela / Aluguel do Carro", label: "Parcela Carro", logoKey: "carro" },
-      { value: "Seguro / IPVA / Documentos", label: "Seguro / IPVA", logoKey: "seguro" },
-      { value: "Celular / Internet", label: "Celular", logoKey: "celular" },
-      { value: "Assinaturas / Streaming", label: "Assinaturas", logoKey: "assinatura" },
-      { value: "Mercado / Supermercado", label: "Mercado", logoKey: "supermercado" },
-      { value: "Mercado / Conveniência", label: "Conveniência", logoKey: "mercado" },
-      { value: "Moradia / Contas da Casa", label: "Moradia", logoKey: "moradia" },
-      { value: "Saúde / Farmácia", label: "Saúde", logoKey: "saude" },
-      { value: "Lazer / Diversão", label: "Lazer", logoKey: "lazer" },
-      { value: "Educação / Cursos", label: "Educação", logoKey: "educacao" },
-      { value: "Vestuário / Pessoal", label: "Vestuário", logoKey: "vestuario" },
-      { value: "Outros Gastos", label: "Outros", logoKey: "outros" },
+      { value: "Posto de Combustível", label: "Posto", logoKey: "posto", ambito: "Trabalho" },
+      { value: "Restaurante / Lanchonete", label: "Restaurante", logoKey: "restaurante", ambito: "Pessoal" },
+      { value: "Oficina / Autopeças", label: "Oficina", logoKey: "oficina", ambito: "Trabalho" },
+      { value: "Pedágio / Estacionamento", label: "Estacionamento", logoKey: "estacionamento", ambito: "Trabalho" },
+      { value: "Lava-Rápido", label: "Lava-Rápido", logoKey: "lavarapido", ambito: "Trabalho" },
+      { value: "Parcela / Aluguel do Carro", label: "Parcela Carro", logoKey: "carro", ambito: "Trabalho" },
+      { value: "Seguro / IPVA / Documentos", label: "Seguro / IPVA", logoKey: "seguro", ambito: "Trabalho" },
+      { value: "Celular / Internet", label: "Celular", logoKey: "celular", ambito: "Trabalho" },
+      { value: "Assinaturas / Streaming", label: "Assinaturas", logoKey: "assinatura", ambito: "Pessoal" },
+      { value: "Mercado / Supermercado", label: "Mercado", logoKey: "supermercado", ambito: "Pessoal" },
+      { value: "Mercado / Conveniência", label: "Conveniência", logoKey: "mercado", ambito: "Pessoal" },
+      { value: "Moradia / Contas da Casa", label: "Moradia", logoKey: "moradia", ambito: "Pessoal" },
+      { value: "Saúde / Farmácia", label: "Saúde", logoKey: "saude", ambito: "Pessoal" },
+      { value: "Lazer / Diversão", label: "Lazer", logoKey: "lazer", ambito: "Pessoal" },
+      { value: "Educação / Cursos", label: "Educação", logoKey: "educacao", ambito: "Pessoal" },
+      { value: "Vestuário / Pessoal", label: "Vestuário", logoKey: "vestuario", ambito: "Pessoal" },
+      { value: "Outros Gastos", label: "Outros", logoKey: "outros", ambito: "Pessoal" },
     ];
+
+    // Âmbito: "Trabalho" (custo para rodar/entregar) ou "Pessoal" (vida pessoal).
+    const AMBITOS = ["Trabalho", "Pessoal"];
+    const AMBITO_POR_LOGO = {
+      posto: "Trabalho", oficina: "Trabalho", estacionamento: "Trabalho", lavarapido: "Trabalho",
+      carro: "Trabalho", seguro: "Trabalho", celular: "Trabalho",
+    };
+
+    /** Âmbito padrão de uma categoria de gasto (lista ou texto livre). */
+    function ambitoPadraoDaCategoria(categoria) {
+      const item = GASTO_ESTABELECIMENTOS.find(x => x.value === categoria);
+      if (item) return item.ambito;
+      return AMBITO_POR_LOGO[normalizarChaveLogo(categoria)] || "Pessoal";
+    }
+
+    /** Âmbito de um lançamento: o salvo na planilha ou, nos antigos, o padrão da categoria. */
+    function inferirAmbito(item) {
+      if (item.tipo === "Ganho") return "Trabalho";
+      if (AMBITOS.includes(item.ambito)) return item.ambito;
+      return ambitoPadraoDaCategoria(item.categoria);
+    }
 
     function normalizarChaveLogo(categoria = "") {
       const c = String(categoria).toLowerCase();

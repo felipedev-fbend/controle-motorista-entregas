@@ -6,6 +6,8 @@
       formType: "Ganho",
       selectedCategory: "Uber",
       customCategory: "",
+      formAmbito: "Trabalho",
+      ambitoTouched: false,
       categoryTouched: false,
       filterType: "Todos",
       periodFilter: "mes",
@@ -68,7 +70,9 @@
       }
       state.customCategory = "";
       state.categoryTouched = false;
+      state.ambitoTouched = false;
       document.getElementById("categoryCustomInput").value = "";
+      document.getElementById("ambitoBox").classList.toggle("hidden", isGanho);
 
       document.getElementById("categoryLabel").textContent = isGanho ? "Origem do Ganho" : "Tipo de Gasto";
       document.getElementById("descLabel").textContent = isGanho ? "Descrição da Rota / Corrida" : "O que comprou";
@@ -88,7 +92,32 @@
       }
 
       renderCategoryButtons();
+      syncAmbitoWithCategory();
+    }
+
+    // ---------------- Âmbito (Trabalho x Pessoal) ----------------
+    function setFormAmbito(ambito, manual = true) {
+      state.formAmbito = ambito === "Pessoal" ? "Pessoal" : "Trabalho";
+      if (manual) state.ambitoTouched = true;
+      const on = {
+        Trabalho: "flex items-center justify-center gap-2 rounded-md py-2 text-xs font-semibold transition-all bg-sky-600 text-white shadow-sm",
+        Pessoal: "flex items-center justify-center gap-2 rounded-md py-2 text-xs font-semibold transition-all bg-amber-500 text-zinc-950 shadow-sm",
+      };
+      const off = "flex items-center justify-center gap-2 rounded-md py-2 text-xs font-semibold transition-all text-[var(--text-secondary)] hover:text-[var(--text-primary)]";
+      AMBITOS.forEach(a => {
+        document.getElementById("btnAmbito" + a).className = a === state.formAmbito ? on[a] : off;
+      });
       updateActiveBadge();
+    }
+
+    // Ao trocar o tipo de gasto, o âmbito acompanha o padrão (até a pessoa escolher manualmente).
+    function syncAmbitoWithCategory() {
+      if (state.formType === "Ganho") {
+        setFormAmbito("Trabalho", false);
+        return;
+      }
+      if (!state.ambitoTouched) setFormAmbito(ambitoPadraoDaCategoria(getEffectiveCategory()), false);
+      else updateActiveBadge();
     }
 
     function renderCategoryButtons() {
@@ -128,7 +157,7 @@
       state.customCategory = el.value.replace(/\s+/g, " ").slice(0, 60);
       state.categoryTouched = Boolean(state.customCategory.trim());
       renderCategoryButtons();
-      updateActiveBadge();
+      syncAmbitoWithCategory();
     }
 
     // Sugere o tipo a partir do que foi digitado na descrição, até a pessoa escolher um manualmente.
@@ -142,7 +171,7 @@
         state.selectedCategory = match.value;
         document.getElementById("categorySelect").value = match.value;
         renderCategoryButtons();
-        updateActiveBadge();
+        syncAmbitoWithCategory();
       }
     }
 
@@ -153,7 +182,7 @@
       if (manual) state.categoryTouched = true;
       document.getElementById("categorySelect").value = val;
       renderCategoryButtons();
-      updateActiveBadge();
+      syncAmbitoWithCategory();
     }
 
     function applyQuickExpense(establishment, itemDesc) {
@@ -171,7 +200,8 @@
         : "inline-flex items-center gap-1.5 rounded-md border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-xs font-medium text-red-500";
       const cat = getEffectiveCategory();
       document.getElementById("activeBadgeIcon").innerHTML = obterLogoSVG(cat, 14);
-      document.getElementById("activeBadgeText").textContent = `${state.formType} · ${cat}`;
+      const amb = state.formType === "Gasto" ? ` · ${state.formAmbito}` : "";
+      document.getElementById("activeBadgeText").textContent = `${state.formType}${amb} · ${cat}`;
     }
 
     // =========================================================================
@@ -322,7 +352,7 @@
         if (!res || res.ok === false) {
           throw new Error((res && res.error) || "Resposta inválida do Apps Script.");
         }
-        state.items = Array.isArray(res.items) ? res.items : [];
+        state.items = (Array.isArray(res.items) ? res.items : []).map(x => ({ ...x, ambito: inferirAmbito(x) }));
         const now = new Date();
         const pad = (n) => String(n).padStart(2, "0");
         state.lastSync = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
@@ -365,6 +395,7 @@
         categoria: getEffectiveCategory(),
         descricao: desc,
         valor: amount,
+        ambito: state.formType === "Ganho" ? "Trabalho" : state.formAmbito,
       };
 
       const submitBtn = document.getElementById("submitBtn");
@@ -378,9 +409,10 @@
 
         state.customCategory = "";
         state.categoryTouched = false;
+        state.ambitoTouched = false;
         document.getElementById("categoryCustomInput").value = "";
         renderCategoryButtons();
-        updateActiveBadge();
+        syncAmbitoWithCategory();
         document.getElementById("descInput").value = "";
         document.getElementById("amountInput").value = "";
         setNowDateTime("dateTimeInput");
@@ -407,6 +439,8 @@
 
       document.getElementById("editType").value = item.tipo;
       populateEditCategories(item.categoria);
+      document.getElementById("editAmbito").value = inferirAmbito(item);
+      toggleEditAmbito();
       document.getElementById("editDesc").value = item.descricao;
       setMoneyInputValue(document.getElementById("editAmount"), item.valor);
       document.getElementById("editDateTime").value = brDateTimeToISO(item.dataHora);
@@ -444,6 +478,19 @@
 
     const CUSTOM_CATEGORY = "__custom__";
 
+    function toggleEditAmbito() {
+      const isGasto = document.getElementById("editType").value === "Gasto";
+      document.getElementById("editAmbitoBox").classList.toggle("hidden", !isGasto);
+    }
+
+    function onEditTypeChange() {
+      populateEditCategories();
+      toggleEditAmbito();
+      if (document.getElementById("editType").value === "Gasto") {
+        document.getElementById("editAmbito").value = ambitoPadraoDaCategoria(getEditCategoryValue());
+      }
+    }
+
     function getEditCategoryValue() {
       const sel = document.getElementById("editCategory").value;
       if (sel !== CUSTOM_CATEGORY) return sel;
@@ -474,6 +521,7 @@
         valor: parseMoneyInput(document.getElementById("editAmount").value),
         dataHora: isoToBRDateTime(document.getElementById("editDateTime").value),
       };
+      updatedItem.ambito = updatedItem.tipo === "Ganho" ? "Trabalho" : document.getElementById("editAmbito").value;
 
       const originalItem = {
         id,
@@ -531,7 +579,7 @@
     // =========================================================================
     function setFilterType(type) {
       state.filterType = type;
-      ["Todos", "Ganho", "Gasto"].forEach(t => {
+      ["Todos", "Ganho", "GastoTrabalho", "GastoPessoal"].forEach(t => {
         const btn = document.getElementById("filter" + t);
         if (t === type) {
           btn.className = "rounded-md px-2.5 py-1 font-medium bg-[var(--bg-card)] text-[var(--text-primary)] shadow-xs";
@@ -578,9 +626,9 @@
         return;
       }
       const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-      const lines = [["Data e Hora", "Tipo", "Origem / Estabelecimento", "Descrição", "Valor (R$)"].map(esc).join(";")];
+      const lines = [["Data e Hora", "Tipo", "Âmbito", "Origem / Estabelecimento", "Descrição", "Valor (R$)"].map(esc).join(";")];
       rows.forEach(r => {
-        lines.push([r.dataHora, r.tipo, r.categoria, r.descricao, (Number(r.valor) || 0).toFixed(2).replace(".", ",")].map(esc).join(";"));
+        lines.push([r.dataHora, r.tipo, r.ambito, r.categoria, r.descricao, (Number(r.valor) || 0).toFixed(2).replace(".", ",")].map(esc).join(";"));
       });
       const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
       const a = document.createElement("a");
@@ -602,26 +650,35 @@
 
     function renderKPIs() {
       const periodItems = getPeriodItems();
+      const soma = (arr) => arr.reduce((acc, x) => acc + (Number(x.valor) || 0), 0);
       const ganhosItems = periodItems.filter(x => x.tipo === "Ganho");
-      const gastosItems = periodItems.filter(x => x.tipo === "Gasto");
+      const trabalhoItems = periodItems.filter(x => x.tipo === "Gasto" && x.ambito !== "Pessoal");
+      const pessoalItems = periodItems.filter(x => x.tipo === "Gasto" && x.ambito === "Pessoal");
 
-      const totalGanhos = ganhosItems.reduce((acc, x) => acc + (Number(x.valor) || 0), 0);
-      const totalGastos = gastosItems.reduce((acc, x) => acc + (Number(x.valor) || 0), 0);
-      const saldo = totalGanhos - totalGastos;
-      const margem = totalGanhos > 0 ? ((saldo / totalGanhos) * 100).toFixed(1) : "0.0";
+      const totalGanhos = soma(ganhosItems);
+      const totalTrabalho = soma(trabalhoItems);
+      const totalPessoal = soma(pessoalItems);
+      const lucro = totalGanhos - totalTrabalho;
+      const sobra = lucro - totalPessoal;
+      const margem = totalGanhos > 0 ? ((lucro / totalGanhos) * 100).toFixed(1) : "0.0";
+      const corValor = (v) => (v >= 0 ? "text-emerald-500" : "text-red-500");
+      const base = "mt-3 font-mono text-2xl font-bold tracking-tight tabular-nums";
 
       document.getElementById("kpiGanhos").textContent = formatBRL(totalGanhos);
-      document.getElementById("kpiGanhosCount").textContent = `${ganhosItems.length} lançamento(s) de ganho`;
+      document.getElementById("kpiGanhosCount").textContent = `${ganhosItems.length} lançamento(s) · ${PERIOD_LABELS[state.periodFilter]}`;
 
-      document.getElementById("kpiGastos").textContent = formatBRL(totalGastos);
-      document.getElementById("kpiGastosCount").textContent = `${gastosItems.length} lançamento(s) de gasto`;
+      document.getElementById("kpiGastosTrabalho").textContent = formatBRL(totalTrabalho);
+      document.getElementById("kpiGastosTrabalhoCount").textContent = `${trabalhoItems.length} lançamento(s) · combustível, carro, celular…`;
 
-      const saldoEl = document.getElementById("kpiSaldo");
-      saldoEl.textContent = formatBRL(saldo);
-      saldoEl.className = `mt-3 font-mono text-2xl font-bold tracking-tight tabular-nums sm:text-3xl ${
-        saldo >= 0 ? "text-emerald-500" : "text-red-500"
-      }`;
-      document.getElementById("kpiMargem").textContent = `Margem líquida: ${String(margem).replace(".", ",")}% · ${PERIOD_LABELS[state.periodFilter]}`;
+      const lucroEl = document.getElementById("kpiLucro");
+      lucroEl.textContent = formatBRL(lucro);
+      lucroEl.className = `${base} ${corValor(lucro)}`;
+      document.getElementById("kpiMargem").textContent = `Ganhos − gastos do trabalho · margem ${String(margem).replace(".", ",")}%`;
+
+      document.getElementById("kpiGastosPessoais").textContent = formatBRL(totalPessoal);
+      const sobraEl = document.getElementById("kpiSobra");
+      sobraEl.textContent = `Sobra depois do pessoal: ${formatBRL(sobra)}`;
+      sobraEl.className = `mt-1 text-xs font-medium ${corValor(sobra)}`;
     }
 
     function getFilteredHistory() {
@@ -629,9 +686,11 @@
       return getPeriodItems()
         .reverse()
         .filter(item => {
-          if (state.filterType !== "Todos" && item.tipo !== state.filterType) return false;
+          if (state.filterType === "Ganho" && item.tipo !== "Ganho") return false;
+          if (state.filterType === "GastoTrabalho" && !(item.tipo === "Gasto" && item.ambito === "Trabalho")) return false;
+          if (state.filterType === "GastoPessoal" && !(item.tipo === "Gasto" && item.ambito === "Pessoal")) return false;
           if (!query) return true;
-          const hay = `${item.dataHora} ${item.tipo} ${item.categoria} ${item.descricao} ${item.valor}`.toLowerCase();
+          const hay = `${item.dataHora} ${item.tipo} ${item.ambito} ${item.categoria} ${item.descricao} ${item.valor}`.toLowerCase();
           return hay.includes(query);
         });
     }
@@ -665,6 +724,9 @@
             <td class="py-3 pr-4 font-mono text-xs whitespace-nowrap tabular-nums text-[var(--text-secondary)]">${escapeHtml(item.dataHora)}</td>
             <td class="py-3 px-3 whitespace-nowrap">
               <span class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${badgeClass}">${escapeHtml(item.tipo)}</span>
+              ${isGanho ? "" : `<span class="ml-1 inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${
+                item.ambito === "Pessoal" ? "border-amber-500/30 bg-amber-500/10 text-amber-500" : "border-sky-500/30 bg-sky-500/10 text-sky-500"
+              }">${escapeHtml(item.ambito)}</span>`}
             </td>
             <td class="py-3 px-3 whitespace-nowrap">
               <div class="flex items-center gap-2">
@@ -705,15 +767,18 @@
       const periodItems = getPeriodItems();
       periodItems.forEach(item => {
         const day = String(item.dataHora || "").split(" ")[0] || "Sem data";
-        if (!dayMap.has(day)) dayMap.set(day, { ganho: 0, gasto: 0 });
+        if (!dayMap.has(day)) dayMap.set(day, { ganho: 0, trabalho: 0, pessoal: 0 });
         const entry = dayMap.get(day);
-        if (item.tipo === "Ganho") entry.ganho += Number(item.valor) || 0;
-        else entry.gasto += Number(item.valor) || 0;
+        const v = Number(item.valor) || 0;
+        if (item.tipo === "Ganho") entry.ganho += v;
+        else if (item.ambito === "Pessoal") entry.pessoal += v;
+        else entry.trabalho += v;
       });
 
       const days = Array.from(dayMap.keys());
       const ganhosByDay = days.map(d => dayMap.get(d).ganho);
-      const gastosByDay = days.map(d => dayMap.get(d).gasto);
+      const trabalhoByDay = days.map(d => dayMap.get(d).trabalho);
+      const pessoalByDay = days.map(d => dayMap.get(d).pessoal);
 
       if (charts.cashflow) charts.cashflow.destroy();
       charts.cashflow = new Chart(document.getElementById("cashflowChart"), {
@@ -728,9 +793,15 @@
               borderRadius: 6,
             },
             {
-              label: "Gastos",
-              data: days.length ? gastosByDay : [0],
+              label: "Gastos do trabalho",
+              data: days.length ? trabalhoByDay : [0],
               backgroundColor: "#ef4444",
+              borderRadius: 6,
+            },
+            {
+              label: "Gastos pessoais",
+              data: days.length ? pessoalByDay : [0],
+              backgroundColor: "#f59e0b",
               borderRadius: 6,
             },
           ],
@@ -812,22 +883,31 @@
       const estMap = new Map();
       periodItems.filter(x => x.tipo === "Gasto").forEach(item => {
         const k = item.categoria || "Outros";
-        estMap.set(k, (estMap.get(k) || 0) + (Number(item.valor) || 0));
+        if (!estMap.has(k)) estMap.set(k, { Trabalho: 0, Pessoal: 0 });
+        estMap.get(k)[item.ambito === "Pessoal" ? "Pessoal" : "Trabalho"] += Number(item.valor) || 0;
       });
-      const estLabels = Array.from(estMap.keys());
-      const estValues = estLabels.map(k => estMap.get(k));
+      const estLabels = Array.from(estMap.keys())
+        .sort((a, b) => (estMap.get(b).Trabalho + estMap.get(b).Pessoal) - (estMap.get(a).Trabalho + estMap.get(a).Pessoal));
 
       if (charts.establishment) charts.establishment.destroy();
       charts.establishment = new Chart(document.getElementById("establishmentChart"), {
         type: "bar",
         data: {
-          labels: estLabels.length ? estLabels : ["Sem gastos"],
+          labels: estLabels.length
+            ? estLabels.map(k => (GASTO_ESTABELECIMENTOS.find(x => x.value === k) || { label: k }).label.slice(0, 18))
+            : ["Sem gastos"],
           datasets: [
             {
-              label: "Gastos",
-              data: estValues.length ? estValues : [0],
+              label: "Trabalho",
+              data: estLabels.length ? estLabels.map(k => estMap.get(k).Trabalho) : [0],
               backgroundColor: "#ef4444",
-              borderRadius: 6,
+              borderRadius: 4,
+            },
+            {
+              label: "Pessoal",
+              data: estLabels.length ? estLabels.map(k => estMap.get(k).Pessoal) : [0],
+              backgroundColor: "#f59e0b",
+              borderRadius: 4,
             },
           ],
         },
@@ -844,12 +924,13 @@
               borderColor: tooltipBorder,
               borderWidth: 1,
               callbacks: {
-                label: (ctx) => `${ctx.label}: ${formatBRL(ctx.parsed.x)}`,
+                label: (ctx) => `${ctx.dataset.label}: ${formatBRL(ctx.parsed.x)}`,
               },
             },
           },
           scales: {
             x: {
+              stacked: true,
               ticks: {
                 color: textColor,
                 font: { family: "Geist Mono", size: 11 },
@@ -857,7 +938,7 @@
               },
               grid: { color: gridColor },
             },
-            y: { ticks: { color: textColor, font: { family: "Geist", size: 11 } }, grid: { display: false } },
+            y: { stacked: true, ticks: { color: textColor, font: { family: "Geist", size: 11 } }, grid: { display: false } },
           },
         },
       });
