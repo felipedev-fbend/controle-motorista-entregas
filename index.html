@@ -197,8 +197,9 @@
           <!-- Origin / Establishment Selector with Brand Logos -->
           <div>
             <label id="categoryLabel" class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Origem do Ganho</label>
-            <div id="categoryGrid" class="grid grid-cols-2 gap-2 sm:grid-cols-3"></div>
+            <div id="categoryGrid" class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3"></div>
             <select id="categorySelect" class="sr-only"></select>
+            <input id="categoryCustomInput" type="text" maxlength="60" oninput="handleCustomCategoryInput(this)" placeholder="Não está na lista? Digite aqui (ex.: Spotify, Barbeiro...)" class="shadcn-input mt-2 w-full px-3 py-2 text-xs" />
           </div>
 
           <!-- Quick Chips for Gasto -->
@@ -215,6 +216,7 @@
               <button type="button" onclick="applyQuickExpense('Lazer / Diversão', 'Passeio / Cinema')" class="shadcn-btn bg-[var(--bg-subtle)] px-2.5 py-1 text-xs">+ Lazer</button>
               <button type="button" onclick="applyQuickExpense('Saúde / Farmácia', 'Farmácia')" class="shadcn-btn bg-[var(--bg-subtle)] px-2.5 py-1 text-xs">+ Farmácia</button>
               <button type="button" onclick="applyQuickExpense('Celular / Internet', 'Recarga / Plano')" class="shadcn-btn bg-[var(--bg-subtle)] px-2.5 py-1 text-xs">+ Recarga celular</button>
+              <button type="button" onclick="applyQuickExpense('Assinaturas / Streaming', 'Spotify')" class="shadcn-btn bg-[var(--bg-subtle)] px-2.5 py-1 text-xs">+ Spotify</button>
               <button type="button" onclick="applyQuickExpense('Moradia / Contas da Casa', 'Conta de luz / água')" class="shadcn-btn bg-[var(--bg-subtle)] px-2.5 py-1 text-xs">+ Contas da casa</button>
             </div>
           </div>
@@ -222,7 +224,7 @@
           <!-- Description / What was bought -->
           <div>
             <label id="descLabel" for="descInput" class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Descrição da Rota / Corrida</label>
-            <input id="descInput" type="text" required placeholder="Ex.: Rota Zona Oeste / Corrida Centro" class="shadcn-input w-full px-3 py-2 text-sm" />
+            <input id="descInput" type="text" required oninput="suggestCategoryFromDescription(this.value)" placeholder="Ex.: Rota Zona Oeste / Corrida Centro" class="shadcn-input w-full px-3 py-2 text-sm" />
           </div>
 
           <!-- Amount & DateTime -->
@@ -372,6 +374,7 @@
               <span id="editCategoryLogo" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--border-color)] bg-[var(--bg-muted)]"></span>
               <select id="editCategory" onchange="updateEditCategoryPreview()" class="shadcn-input w-full px-3 py-2 text-sm"></select>
             </div>
+            <input id="editCategoryCustom" type="text" maxlength="60" oninput="updateEditCategoryPreview()" placeholder="Digite o tipo (ex.: Spotify)" class="shadcn-input mt-2 hidden w-full px-3 py-2 text-sm" />
           </div>
         </div>
 
