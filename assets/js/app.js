@@ -649,6 +649,9 @@
     }
 
     function renderKPIs() {
+      // Se a página estiver desatualizada (cache) e faltar algum elemento, ignora em vez de quebrar.
+      const vazio = { textContent: "", className: "" };
+      const el = (id) => document.getElementById(id) || vazio;
       const periodItems = getPeriodItems();
       const soma = (arr) => arr.reduce((acc, x) => acc + (Number(x.valor) || 0), 0);
       const ganhosItems = periodItems.filter(x => x.tipo === "Ganho");
@@ -664,34 +667,34 @@
       const corValor = (v) => (v >= 0 ? "text-emerald-500" : "text-red-500");
       const base = "mt-3 font-mono text-2xl font-bold tracking-tight tabular-nums";
 
-      document.getElementById("kpiGanhos").textContent = formatBRL(totalGanhos);
-      document.getElementById("kpiGanhosCount").textContent = `${ganhosItems.length} lançamento(s) · ${PERIOD_LABELS[state.periodFilter]}`;
+      el("kpiGanhos").textContent = formatBRL(totalGanhos);
+      el("kpiGanhosCount").textContent = `${ganhosItems.length} lançamento(s) · ${PERIOD_LABELS[state.periodFilter]}`;
 
-      document.getElementById("kpiGastosTrabalho").textContent = formatBRL(totalTrabalho);
-      document.getElementById("kpiGastosTrabalhoCount").textContent = `${trabalhoItems.length} lançamento(s) · combustível, carro, celular…`;
+      el("kpiGastosTrabalho").textContent = formatBRL(totalTrabalho);
+      el("kpiGastosTrabalhoCount").textContent = `${trabalhoItems.length} lançamento(s) · combustível, carro, celular…`;
 
-      const lucroEl = document.getElementById("kpiLucro");
+      const lucroEl = el("kpiLucro");
       lucroEl.textContent = formatBRL(lucro);
       lucroEl.className = `${base} ${corValor(lucro)}`;
-      document.getElementById("kpiMargem").textContent = `Ganhos − gastos do trabalho · margem ${String(margem).replace(".", ",")}%`;
+      el("kpiMargem").textContent = `Ganhos − gastos do trabalho · margem ${String(margem).replace(".", ",")}%`;
 
-      document.getElementById("kpiGastosPessoais").textContent = formatBRL(totalPessoal);
-      document.getElementById("kpiGastosPessoaisCount").textContent = `${pessoalItems.length} lançamento(s) · mercado, lazer, contas…`;
+      el("kpiGastosPessoais").textContent = formatBRL(totalPessoal);
+      el("kpiGastosPessoaisCount").textContent = `${pessoalItems.length} lançamento(s) · mercado, lazer, contas…`;
 
       // Saldo em destaque
       const positivo = sobra >= 0;
-      document.getElementById("kpiSaldo").textContent = formatBRL(sobra);
-      document.getElementById("kpiSaldo").className =
+      el("kpiSaldo").textContent = formatBRL(sobra);
+      el("kpiSaldo").className =
         `mt-3 font-mono text-4xl font-extrabold tracking-tight tabular-nums sm:text-5xl ${corValor(sobra)}`;
-      document.getElementById("saldoCard").className =
+      el("saldoCard").className =
         `shadcn-card mb-4 overflow-hidden border-l-4 p-5 sm:p-6 ${positivo ? "border-l-emerald-500" : "border-l-red-500"}`;
-      document.getElementById("saldoIcon").className =
+      el("saldoIcon").className =
         `inline-flex h-8 w-8 items-center justify-center rounded-md ${positivo ? "bg-emerald-500/15 text-emerald-500" : "bg-red-500/15 text-red-500"}`;
-      document.getElementById("saldoPeriodo").textContent = PERIOD_LABELS[state.periodFilter];
-      document.getElementById("saldoGanhos").textContent = formatBRL(totalGanhos);
-      document.getElementById("saldoTrabalho").textContent = formatBRL(totalTrabalho);
-      document.getElementById("saldoPessoal").textContent = formatBRL(totalPessoal);
-      const status = document.getElementById("kpiSaldoStatus");
+      el("saldoPeriodo").textContent = PERIOD_LABELS[state.periodFilter];
+      el("saldoGanhos").textContent = formatBRL(totalGanhos);
+      el("saldoTrabalho").textContent = formatBRL(totalTrabalho);
+      el("saldoPessoal").textContent = formatBRL(totalPessoal);
+      const status = el("kpiSaldoStatus");
       if (!periodItems.length) {
         status.textContent = "Sem lançamentos neste período";
         status.className = "mt-1 text-xs text-[var(--text-muted)]";
