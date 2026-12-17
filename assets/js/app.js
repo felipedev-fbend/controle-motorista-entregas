@@ -676,9 +676,31 @@
       document.getElementById("kpiMargem").textContent = `Ganhos − gastos do trabalho · margem ${String(margem).replace(".", ",")}%`;
 
       document.getElementById("kpiGastosPessoais").textContent = formatBRL(totalPessoal);
-      const sobraEl = document.getElementById("kpiSobra");
-      sobraEl.textContent = `Sobra depois do pessoal: ${formatBRL(sobra)}`;
-      sobraEl.className = `mt-1 text-xs font-medium ${corValor(sobra)}`;
+      document.getElementById("kpiGastosPessoaisCount").textContent = `${pessoalItems.length} lançamento(s) · mercado, lazer, contas…`;
+
+      // Saldo em destaque
+      const positivo = sobra >= 0;
+      document.getElementById("kpiSaldo").textContent = formatBRL(sobra);
+      document.getElementById("kpiSaldo").className =
+        `mt-3 font-mono text-4xl font-extrabold tracking-tight tabular-nums sm:text-5xl ${corValor(sobra)}`;
+      document.getElementById("saldoCard").className =
+        `shadcn-card mb-4 overflow-hidden border-l-4 p-5 sm:p-6 ${positivo ? "border-l-emerald-500" : "border-l-red-500"}`;
+      document.getElementById("saldoIcon").className =
+        `inline-flex h-8 w-8 items-center justify-center rounded-md ${positivo ? "bg-emerald-500/15 text-emerald-500" : "bg-red-500/15 text-red-500"}`;
+      document.getElementById("saldoPeriodo").textContent = PERIOD_LABELS[state.periodFilter];
+      document.getElementById("saldoGanhos").textContent = formatBRL(totalGanhos);
+      document.getElementById("saldoTrabalho").textContent = formatBRL(totalTrabalho);
+      document.getElementById("saldoPessoal").textContent = formatBRL(totalPessoal);
+      const status = document.getElementById("kpiSaldoStatus");
+      if (!periodItems.length) {
+        status.textContent = "Sem lançamentos neste período";
+        status.className = "mt-1 text-xs text-[var(--text-muted)]";
+      } else {
+        status.textContent = positivo
+          ? "Sobrou no bolso depois de todos os gastos"
+          : "Atenção: os gastos passaram dos ganhos";
+        status.className = `mt-1 text-xs font-medium ${corValor(sobra)}`;
+      }
     }
 
     function getFilteredHistory() {
