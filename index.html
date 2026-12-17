@@ -115,6 +115,37 @@
       </div>
     </div>
 
+    <!-- Saldo em destaque: ganhos − gastos do trabalho − gastos pessoais -->
+    <section id="saldoCard" class="shadcn-card mb-4 overflow-hidden border-l-4 border-l-emerald-500 p-5 sm:p-6">
+      <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span id="saldoIcon" class="inline-flex h-8 w-8 items-center justify-center rounded-md bg-emerald-500/15 text-emerald-500">
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M16 12.5h2M2 10h20"/></svg>
+            </span>
+            <span class="text-sm font-semibold uppercase tracking-wider text-[var(--text-secondary)]">Saldo</span>
+            <span id="saldoPeriodo" class="rounded-full bg-[var(--bg-muted)] px-2 py-0.5 text-[11px] text-[var(--text-muted)]">Tudo</span>
+          </div>
+          <div id="kpiSaldo" class="mt-3 font-mono text-4xl font-extrabold tracking-tight tabular-nums text-emerald-500 sm:text-5xl">R$ 0,00</div>
+          <p id="kpiSaldoStatus" class="mt-1 text-xs text-[var(--text-muted)]">O que sobra no bolso depois de todos os gastos</p>
+        </div>
+        <div class="grid grid-cols-1 gap-2 sm:min-w-[24rem] sm:grid-cols-3 sm:text-right">
+          <div class="flex items-center justify-between rounded-lg bg-[var(--bg-muted)] px-3 py-2 sm:block">
+            <p class="text-[11px] text-[var(--text-muted)]">Ganhos</p>
+            <p id="saldoGanhos" class="font-mono text-sm font-semibold tabular-nums text-emerald-500">R$ 0,00</p>
+          </div>
+          <div class="flex items-center justify-between rounded-lg bg-[var(--bg-muted)] px-3 py-2 sm:block">
+            <p class="text-[11px] text-[var(--text-muted)]">− Trabalho</p>
+            <p id="saldoTrabalho" class="font-mono text-sm font-semibold tabular-nums text-red-500">R$ 0,00</p>
+          </div>
+          <div class="flex items-center justify-between rounded-lg bg-[var(--bg-muted)] px-3 py-2 sm:block">
+            <p class="text-[11px] text-[var(--text-muted)]">− Pessoal</p>
+            <p id="saldoPessoal" class="font-mono text-sm font-semibold tabular-nums text-amber-500">R$ 0,00</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- KPIs: trabalho (ganhos, gastos, lucro) e pessoal -->
     <section class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <div class="shadcn-card p-5">
@@ -155,7 +186,7 @@
           </span>
         </div>
         <div id="kpiGastosPessoais" class="mt-3 font-mono text-2xl font-bold tracking-tight tabular-nums text-amber-500">R$ 0,00</div>
-        <p id="kpiSobra" class="mt-1 text-xs text-[var(--text-muted)]">Sobra depois do pessoal: R$ 0,00</p>
+        <p id="kpiGastosPessoaisCount" class="mt-1 text-xs text-[var(--text-muted)]">0 lançamento(s)</p>
       </div>
     </section>
 
