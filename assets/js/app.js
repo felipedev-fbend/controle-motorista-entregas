@@ -15,6 +15,8 @@
       scriptUrl: readPref(PREFS_KEYS.scriptUrl, "") || DEFAULT_WEB_APP_URL,
       token: readPref(PREFS_KEYS.token, ""),
       sheetProtected: null,
+      historyPage: 1,
+      pageSize: [10, 20, 50].includes(Number(readPref(PREFS_KEYS.pageSize, 10))) ? Number(readPref(PREFS_KEYS.pageSize, 10)) : 10,
       isSyncing: false,
       lastSync: null,
     };
@@ -676,13 +678,80 @@
           btn.className = "rounded-md px-2.5 py-1 font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]";
         }
       });
+      state.historyPage = 1;
       renderHistory();
+    }
+
+    // ---------------- Paginação do histórico ----------------
+    function onSearchInput() {
+      state.historyPage = 1;
+      renderHistory();
+    }
+
+    function goToHistoryPage(page) {
+      state.historyPage = page;
+      renderHistory();
+      document.getElementById("historySection")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function setPageSize(size) {
+      state.pageSize = [10, 20, 50].includes(Number(size)) ? Number(size) : 10;
+      writePref(PREFS_KEYS.pageSize, String(state.pageSize));
+      state.historyPage = 1;
+      renderHistory();
+    }
+
+    // Números de página compactos: 1 … 4 5 6 … 12
+    function pageNumbers(current, total) {
+      const set = new Set([1, total, current - 1, current, current + 1].filter(p => p >= 1 && p <= total));
+      const sorted = [...set].sort((a, b) => a - b);
+      const out = [];
+      sorted.forEach((p, i) => {
+        if (i > 0 && p - sorted[i - 1] > 1) out.push("…");
+        out.push(p);
+      });
+      return out;
+    }
+
+    function renderPagination(totalItems) {
+      const box = document.getElementById("historyPagination");
+      if (!box) return;
+      const totalPages = Math.max(1, Math.ceil(totalItems / state.pageSize));
+      if (totalItems === 0) {
+        box.innerHTML = "";
+        return;
+      }
+      const cur = state.historyPage;
+      const ini = (cur - 1) * state.pageSize + 1;
+      const fim = Math.min(cur * state.pageSize, totalItems);
+      const btn = "inline-flex h-8 min-w-8 items-center justify-center rounded-md border border-[var(--border-color)] px-2 text-xs font-medium transition";
+      const on = "bg-[var(--text-primary)] text-[var(--bg-card)] border-transparent";
+      const off = "bg-[var(--bg-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]";
+      const dis = "cursor-not-allowed opacity-40";
+      const nums = pageNumbers(cur, totalPages).map(p => p === "…"
+        ? `<span class="px-1 text-xs text-[var(--text-muted)]">…</span>`
+        : `<button type="button" onclick="goToHistoryPage(${p})" class="${btn} ${p === cur ? on : off}" ${p === cur ? 'aria-current="page"' : ""}>${p}</button>`
+      ).join("");
+      box.innerHTML = `
+        <p class="text-xs text-[var(--text-muted)]">Mostrando <span class="font-mono text-[var(--text-secondary)]">${ini}–${fim}</span> de <span class="font-mono text-[var(--text-secondary)]">${totalItems}</span></p>
+        <div class="flex items-center gap-1">
+          <button type="button" onclick="goToHistoryPage(${cur - 1})" class="${btn} ${cur === 1 ? dis : off}" ${cur === 1 ? "disabled" : ""} aria-label="Página anterior">‹</button>
+          ${nums}
+          <button type="button" onclick="goToHistoryPage(${cur + 1})" class="${btn} ${cur === totalPages ? dis : off}" ${cur === totalPages ? "disabled" : ""} aria-label="Próxima página">›</button>
+        </div>
+        <label class="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
+          Por página
+          <select onchange="setPageSize(this.value)" class="shadcn-input px-2 py-1 text-xs">
+            ${[10, 20, 50].map(n => `<option value="${n}" ${n === state.pageSize ? "selected" : ""}>${n}</option>`).join("")}
+          </select>
+        </label>`;
     }
 
     const PERIOD_LABELS = { hoje: "Hoje", semana: "Últimos 7 dias", mes: "Este mês", tudo: "Todo o período" };
 
     function setPeriodFilter(period) {
       state.periodFilter = period;
+      state.historyPage = 1;
       Object.keys(PERIOD_LABELS).forEach(p => {
         const btn = document.getElementById("period-" + p);
         if (!btn) return;
@@ -803,8 +872,11 @@
 
     function getFilteredHistory() {
       const query = (document.getElementById("searchInput").value || "").trim().toLowerCase();
+      // Mais recentes primeiro pela data do lançamento (empate: o lançado por último vem antes).
       return getPeriodItems()
-        .reverse()
+        .map((item, idx) => ({ item, idx, ts: brDateTimeToTimestamp(item.dataHora) || 0 }))
+        .sort((a, b) => (b.ts - a.ts) || (b.idx - a.idx))
+        .map(x => x.item)
         .filter(item => {
           if (state.filterType === "Ganho" && item.tipo !== "Ganho") return false;
           if (state.filterType === "GastoTrabalho" && !(item.tipo === "Gasto" && item.ambito === "Trabalho")) return false;
@@ -820,6 +892,11 @@
       const filtered = getFilteredHistory();
       document.getElementById("historyCount").textContent = `${filtered.length} registro(s)`;
 
+      // Página atual dentro dos limites (ex.: depois de excluir o último item da página).
+      const totalPages = Math.max(1, Math.ceil(filtered.length / state.pageSize));
+      state.historyPage = Math.min(Math.max(1, state.historyPage || 1), totalPages);
+      renderPagination(filtered.length);
+
       if (filtered.length === 0) {
         tbody.innerHTML = `
           <tr>
@@ -831,7 +908,8 @@
         return;
       }
 
-      tbody.innerHTML = filtered.map(item => {
+      const inicio = (state.historyPage - 1) * state.pageSize;
+      tbody.innerHTML = filtered.slice(inicio, inicio + state.pageSize).map(item => {
         const isGanho = item.tipo === "Ganho";
         const badgeClass = isGanho
           ? "bg-emerald-500/15 text-emerald-500 border-emerald-500/30"

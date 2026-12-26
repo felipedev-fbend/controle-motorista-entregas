@@ -17,4 +17,5 @@ const PREFS_KEYS = {
   theme: "cf.theme",
   scriptUrl: "cf.scriptUrl",
   token: "cf.token", // senha de acesso ao Apps Script (fica só neste aparelho)
+  pageSize: "cf.pageSize", // itens por página no histórico
 };
