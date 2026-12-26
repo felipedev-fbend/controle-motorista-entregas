@@ -13,6 +13,8 @@
       periodFilter: "mes",
       isDark: readPref(PREFS_KEYS.theme, "dark") !== "light",
       scriptUrl: readPref(PREFS_KEYS.scriptUrl, "") || DEFAULT_WEB_APP_URL,
+      token: readPref(PREFS_KEYS.token, ""),
+      sheetProtected: null,
       isSyncing: false,
       lastSync: null,
     };
@@ -72,7 +74,10 @@
       state.categoryTouched = false;
       state.ambitoTouched = false;
       document.getElementById("categoryCustomInput").value = "";
-      document.getElementById("ambitoBox").classList.toggle("hidden", isGanho);
+      document.getElementById("ambitoLabel").textContent = isGanho ? "Esse dinheiro veio de…" : "Esse gasto é de…";
+      document.getElementById("ambitoHelp").textContent = isGanho
+        ? "Trabalho: corridas e entregas. Pessoal: pix da família, presente, empréstimo recebido (entra no saldo, mas não no lucro do trabalho)."
+        : "Trabalho: o que você gasta para rodar (combustível, carro, celular). Pessoal: sua vida fora do trabalho.";
 
       document.getElementById("categoryLabel").textContent = isGanho ? "Origem do Ganho" : "Tipo de Gasto";
       document.getElementById("descLabel").textContent = isGanho ? "Descrição da Rota / Corrida" : "O que comprou";
@@ -92,6 +97,7 @@
       }
 
       renderCategoryButtons();
+      renderCategorySuggestions();
       syncAmbitoWithCategory();
     }
 
@@ -112,12 +118,50 @@
 
     // Ao trocar o tipo de gasto, o âmbito acompanha o padrão (até a pessoa escolher manualmente).
     function syncAmbitoWithCategory() {
-      if (state.formType === "Ganho") {
-        setFormAmbito("Trabalho", false);
+      if (!state.ambitoTouched) setFormAmbito(ambitoPadraoDaCategoria(getEffectiveCategory(), state.formType), false);
+      else updateActiveBadge();
+      updateCategoryHint();
+    }
+
+    // Aviso quando "Posto" é usado para algo que não parece combustível (ex.: padaria, sorvete).
+    function updateCategoryHint() {
+      const hint = document.getElementById("categoryHint");
+      if (!hint) return;
+      const desc = (document.getElementById("descInput").value || "").trim();
+      const cat = getEffectiveCategory();
+      const isPosto = state.formType === "Gasto" && cat === "Posto de Combustível";
+      if (!isPosto || desc.length < 3 || pareceCombustivel(desc)) {
+        hint.classList.add("hidden");
         return;
       }
-      if (!state.ambitoTouched) setFormAmbito(ambitoPadraoDaCategoria(getEffectiveCategory()), false);
-      else updateActiveBadge();
+      const key = normalizarChaveLogo(desc);
+      const sugestao = GASTO_ESTABELECIMENTOS.find(x => x.logoKey === key && x.logoKey !== "posto")
+        || GASTO_ESTABELECIMENTOS.find(x => x.value === "Outros Gastos");
+      hint.innerHTML = `“${escapeHtml(desc)}” não parece combustível. Comprou outra coisa no posto?
+        <button type="button" class="ml-1 font-semibold underline underline-offset-2" onclick="selectCategory('${escapeHtml(sugestao.value)}')">Mudar para ${escapeHtml(sugestao.label)}</button>`;
+      hint.classList.remove("hidden");
+    }
+
+    // Atalhos de data para quem lança depois (ontem, anteontem).
+    function setDateOffset(days) {
+      const input = document.getElementById("dateTimeInput");
+      const base = input.value ? new Date(input.value) : new Date();
+      const d = new Date();
+      d.setDate(d.getDate() - days);
+      d.setHours(base.getHours(), base.getMinutes(), base.getSeconds(), 0);
+      const pad = (n) => String(n).padStart(2, "0");
+      input.value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+
+    // Sugestões para o campo de tipo livre: categorias já usadas que não estão na lista.
+    function renderCategorySuggestions() {
+      const dl = document.getElementById("categorySuggestions");
+      if (!dl) return;
+      const list = state.formType === "Ganho" ? GANHO_ORIGENS : GASTO_ESTABELECIMENTOS;
+      const fixed = new Set(list.map(x => x.value));
+      const usadas = [...new Set(state.items.filter(x => x.tipo === state.formType).map(x => x.categoria))]
+        .filter(c => c && !fixed.has(c));
+      dl.innerHTML = [...list.map(x => x.value), ...usadas].map(v => `<option value="${escapeHtml(v)}"></option>`).join("");
     }
 
     function renderCategoryButtons() {
@@ -162,6 +206,7 @@
 
     // Sugere o tipo a partir do que foi digitado na descrição, até a pessoa escolher um manualmente.
     function suggestCategoryFromDescription(text) {
+      updateCategoryHint();
       if (state.categoryTouched || state.customCategory.trim()) return;
       const key = normalizarChaveLogo(text);
       if (key === "outros") return;
@@ -239,8 +284,32 @@
       document.getElementById("scriptUrlInput").value = state.scriptUrl || "";
     }
 
+    function updateProtectionUI() {
+      const elp = document.getElementById("protectionStatus");
+      if (!elp) return;
+      if (state.sheetProtected === true) {
+        elp.className = "mt-1.5 text-[11px] font-medium text-emerald-500";
+        elp.textContent = "✓ Planilha protegida por senha.";
+      } else if (state.sheetProtected === false) {
+        elp.className = "mt-1.5 text-[11px] font-medium text-amber-500";
+        elp.textContent = "⚠ A planilha ainda está sem senha: qualquer pessoa com a URL consegue ler e alterar. Na planilha, use Controle Financeiro › Definir senha de acesso.";
+      } else {
+        elp.className = "mt-1.5 text-[11px] text-[var(--text-muted)]";
+        elp.textContent = "Proteção: publique a versão nova do Apps Script para ativar a senha.";
+      }
+    }
+
+    function saveToken() {
+      state.token = document.getElementById("tokenInput").value.trim();
+      writePref(PREFS_KEYS.token, state.token);
+      closeConfigModal();
+      syncFromSheet(true);
+    }
+
     function openConfigModal() {
       document.getElementById("scriptUrlInput").value = state.scriptUrl || "";
+      document.getElementById("tokenInput").value = state.token || "";
+      updateProtectionUI();
       document.getElementById("configModal").classList.remove("hidden");
       document.getElementById("configModal").classList.add("flex");
     }
@@ -319,7 +388,8 @@
         };
 
         const sep = url.includes("?") ? "&" : "?";
-        script.src = `${url}${sep}callback=${cbName}&t=${Date.now()}`;
+        const tokenParam = state.token ? `&token=${encodeURIComponent(state.token)}` : "";
+        script.src = `${url}${sep}callback=${cbName}${tokenParam}&t=${Date.now()}`;
         document.body.appendChild(script);
       });
     }
@@ -332,7 +402,7 @@
         method: "POST",
         mode: "no-cors",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ ...payload, token: state.token || "" }),
       });
     }
 
@@ -349,9 +419,17 @@
 
       try {
         const res = await fetchSheetViaJSONP(state.scriptUrl);
+        if (res && res.code === "unauthorized") {
+          state.items = [];
+          refreshAllViews();
+          openConfigModal();
+          throw new Error("Senha de acesso da planilha inválida ou não informada. Digite a senha em Planilha › Senha de acesso.");
+        }
         if (!res || res.ok === false) {
           throw new Error((res && res.error) || "Resposta inválida do Apps Script.");
         }
+        state.sheetProtected = typeof res.protegido === "boolean" ? res.protegido : null;
+        updateProtectionUI();
         state.items = (Array.isArray(res.items) ? res.items : []).map(x => ({ ...x, ambito: inferirAmbito(x) }));
         const now = new Date();
         const pad = (n) => String(n).padStart(2, "0");
@@ -395,8 +473,19 @@
         categoria: getEffectiveCategory(),
         descricao: desc,
         valor: amount,
-        ambito: state.formType === "Ganho" ? "Trabalho" : state.formAmbito,
+        ambito: state.formAmbito,
       };
+
+      // Possível lançamento repetido (mesmo tipo, categoria e valor em até 2 dias).
+      const ts = brDateTimeToTimestamp(newItem.dataHora);
+      const repetido = state.items.find(x =>
+        x.tipo === newItem.tipo && x.categoria === newItem.categoria &&
+        Math.abs((Number(x.valor) || 0) - newItem.valor) < 0.005 &&
+        Math.abs(brDateTimeToTimestamp(x.dataHora) - ts) <= 2 * 86400000);
+      if (repetido && !confirm(`Já existe um lançamento parecido:\n${repetido.dataHora} · ${repetido.categoria} · ${formatBRL(repetido.valor)} · ${repetido.descricao}\n\nSalvar mesmo assim?`)) {
+        setStatus("Lançamento não enviado (possível repetido).", "neutral");
+        return;
+      }
 
       const submitBtn = document.getElementById("submitBtn");
       submitBtn.disabled = true;
@@ -416,6 +505,7 @@
         document.getElementById("descInput").value = "";
         document.getElementById("amountInput").value = "";
         setNowDateTime("dateTimeInput");
+        updateCategoryHint();
 
         setStatus("Lançamento salvo na planilha! Atualizando leitura oficial...", "success");
         setTimeout(() => syncFromSheet(false), 1400);
@@ -480,15 +570,14 @@
 
     function toggleEditAmbito() {
       const isGasto = document.getElementById("editType").value === "Gasto";
-      document.getElementById("editAmbitoBox").classList.toggle("hidden", !isGasto);
+      document.getElementById("editAmbitoLabel").textContent = isGasto ? "Gasto de" : "Dinheiro de";
+      document.getElementById("editAmbitoPessoalOpt").textContent = isGasto ? "Pessoal" : "Pessoal (pix, presente, empréstimo)";
     }
 
     function onEditTypeChange() {
       populateEditCategories();
       toggleEditAmbito();
-      if (document.getElementById("editType").value === "Gasto") {
-        document.getElementById("editAmbito").value = ambitoPadraoDaCategoria(getEditCategoryValue());
-      }
+      document.getElementById("editAmbito").value = ambitoPadraoDaCategoria(getEditCategoryValue(), document.getElementById("editType").value);
     }
 
     function getEditCategoryValue() {
@@ -521,7 +610,7 @@
         valor: parseMoneyInput(document.getElementById("editAmount").value),
         dataHora: isoToBRDateTime(document.getElementById("editDateTime").value),
       };
-      updatedItem.ambito = updatedItem.tipo === "Ganho" ? "Trabalho" : document.getElementById("editAmbito").value;
+      updatedItem.ambito = document.getElementById("editAmbito").value === "Pessoal" ? "Pessoal" : "Trabalho";
 
       const originalItem = {
         id,
@@ -643,6 +732,7 @@
     }
 
     function refreshAllViews() {
+      renderCategorySuggestions();
       renderKPIs();
       renderHistory();
       renderCharts();
@@ -654,21 +744,25 @@
       const el = (id) => document.getElementById(id) || vazio;
       const periodItems = getPeriodItems();
       const soma = (arr) => arr.reduce((acc, x) => acc + (Number(x.valor) || 0), 0);
-      const ganhosItems = periodItems.filter(x => x.tipo === "Ganho");
+      const ganhosItems = periodItems.filter(x => x.tipo === "Ganho" && x.ambito !== "Pessoal");
+      const entradasItems = periodItems.filter(x => x.tipo === "Ganho" && x.ambito === "Pessoal");
       const trabalhoItems = periodItems.filter(x => x.tipo === "Gasto" && x.ambito !== "Pessoal");
       const pessoalItems = periodItems.filter(x => x.tipo === "Gasto" && x.ambito === "Pessoal");
 
       const totalGanhos = soma(ganhosItems);
       const totalTrabalho = soma(trabalhoItems);
       const totalPessoal = soma(pessoalItems);
+      const totalEntradas = soma(entradasItems);
       const lucro = totalGanhos - totalTrabalho;
-      const sobra = lucro - totalPessoal;
+      const sobra = lucro + totalEntradas - totalPessoal;
       const margem = totalGanhos > 0 ? ((lucro / totalGanhos) * 100).toFixed(1) : "0.0";
       const corValor = (v) => (v >= 0 ? "text-emerald-500" : "text-red-500");
       const base = "mt-3 font-mono text-2xl font-bold tracking-tight tabular-nums";
 
       el("kpiGanhos").textContent = formatBRL(totalGanhos);
-      el("kpiGanhosCount").textContent = `${ganhosItems.length} lançamento(s) · ${PERIOD_LABELS[state.periodFilter]}`;
+      el("kpiGanhosCount").textContent = totalEntradas > 0
+        ? `${ganhosItems.length} lançamento(s) · + ${formatBRL(totalEntradas)} de entradas pessoais`
+        : `${ganhosItems.length} lançamento(s) · ${PERIOD_LABELS[state.periodFilter]}`;
 
       el("kpiGastosTrabalho").textContent = formatBRL(totalTrabalho);
       el("kpiGastosTrabalhoCount").textContent = `${trabalhoItems.length} lançamento(s) · combustível, carro, celular…`;
@@ -692,6 +786,7 @@
         `inline-flex h-8 w-8 items-center justify-center rounded-md ${positivo ? "bg-emerald-500/15 text-emerald-500" : "bg-red-500/15 text-red-500"}`;
       el("saldoPeriodo").textContent = PERIOD_LABELS[state.periodFilter];
       el("saldoGanhos").textContent = formatBRL(totalGanhos);
+      el("saldoEntradas").textContent = formatBRL(totalEntradas);
       el("saldoTrabalho").textContent = formatBRL(totalTrabalho);
       el("saldoPessoal").textContent = formatBRL(totalPessoal);
       const status = el("kpiSaldoStatus");
@@ -749,7 +844,7 @@
             <td class="py-3 pr-4 font-mono text-xs whitespace-nowrap tabular-nums text-[var(--text-secondary)]">${escapeHtml(item.dataHora)}</td>
             <td class="py-3 px-3 whitespace-nowrap">
               <span class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${badgeClass}">${escapeHtml(item.tipo)}</span>
-              ${isGanho ? "" : `<span class="ml-1 inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${
+              ${isGanho && item.ambito !== "Pessoal" ? "" : `<span class="ml-1 inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${
                 item.ambito === "Pessoal" ? "border-amber-500/30 bg-amber-500/10 text-amber-500" : "border-sky-500/30 bg-sky-500/10 text-sky-500"
               }">${escapeHtml(item.ambito)}</span>`}
             </td>

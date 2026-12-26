@@ -12,8 +12,9 @@ const SHEET_TAB_NAME = "Lançamentos";
 // Caminho do código do Apps Script exibido no modal "Planilha".
 const APPS_SCRIPT_PATH = "apps-script/Code.gs";
 
-// Chaves de preferências (apenas tema e URL; dados financeiros ficam só na planilha).
+// Chaves de preferências (apenas tema, URL e senha de acesso; dados financeiros ficam só na planilha).
 const PREFS_KEYS = {
   theme: "cf.theme",
   scriptUrl: "cf.scriptUrl",
+  token: "cf.token", // senha de acesso ao Apps Script (fica só neste aparelho)
 };

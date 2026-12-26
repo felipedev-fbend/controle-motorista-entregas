@@ -9,6 +9,7 @@
       { value: "Shopee", label: "Shopee", logoKey: "shopee" },
       { value: "Amazon", label: "Amazon", logoKey: "amazon" },
       { value: "Outros", label: "Outros", logoKey: "outros" },
+      { value: "Pix / Presente / Empréstimo", label: "Pix pessoal", logoKey: "pix", ambito: "Pessoal" },
     ];
 
     const GASTO_ESTABELECIMENTOS = [
@@ -28,32 +29,46 @@
       { value: "Lazer / Diversão", label: "Lazer", logoKey: "lazer", ambito: "Pessoal" },
       { value: "Educação / Cursos", label: "Educação", logoKey: "educacao", ambito: "Pessoal" },
       { value: "Vestuário / Pessoal", label: "Vestuário", logoKey: "vestuario", ambito: "Pessoal" },
+      { value: "Outros Gastos do Trabalho", label: "Outros (trab.)", logoKey: "outrostrabalho", ambito: "Trabalho" },
       { value: "Outros Gastos", label: "Outros", logoKey: "outros", ambito: "Pessoal" },
     ];
 
-    // Âmbito: "Trabalho" (custo para rodar/entregar) ou "Pessoal" (vida pessoal).
+    // Âmbito:
+    //   Gasto  → "Trabalho" (custo para rodar/entregar) ou "Pessoal" (vida pessoal).
+    //   Ganho  → "Trabalho" (corridas, entregas) ou "Pessoal" (pix de família, presente, empréstimo recebido).
+    // Entradas pessoais contam no Saldo, mas não no Lucro do trabalho.
     const AMBITOS = ["Trabalho", "Pessoal"];
     const AMBITO_POR_LOGO = {
       posto: "Trabalho", oficina: "Trabalho", estacionamento: "Trabalho", lavarapido: "Trabalho",
-      carro: "Trabalho", seguro: "Trabalho", celular: "Trabalho",
+      carro: "Trabalho", seguro: "Trabalho", celular: "Trabalho", outrostrabalho: "Trabalho",
     };
 
-    /** Âmbito padrão de uma categoria de gasto (lista ou texto livre). */
-    function ambitoPadraoDaCategoria(categoria) {
+    /** Âmbito padrão de uma categoria (lista ou texto livre). */
+    function ambitoPadraoDaCategoria(categoria, tipo = "Gasto") {
+      if (tipo === "Ganho") {
+        const origem = GANHO_ORIGENS.find(x => x.value === categoria);
+        if (origem) return origem.ambito || "Trabalho";
+        return normalizarChaveLogo(categoria) === "pix" ? "Pessoal" : "Trabalho";
+      }
       const item = GASTO_ESTABELECIMENTOS.find(x => x.value === categoria);
       if (item) return item.ambito;
       return AMBITO_POR_LOGO[normalizarChaveLogo(categoria)] || "Pessoal";
     }
 
-    /** Âmbito de um lançamento: o salvo na planilha ou, nos antigos, o padrão da categoria. */
+    /** Âmbito de um lançamento: o salvo na planilha ou, se vazio, o padrão da categoria. */
     function inferirAmbito(item) {
-      if (item.tipo === "Ganho") return "Trabalho";
       if (AMBITOS.includes(item.ambito)) return item.ambito;
-      return ambitoPadraoDaCategoria(item.categoria);
+      return ambitoPadraoDaCategoria(item.categoria, item.tipo);
+    }
+
+    /** Descrição que parece abastecimento (para avisar quando "Posto" foi usado para outra coisa). */
+    function pareceCombustivel(texto = "") {
+      return /etanol|gasolina|diesel|gnv|combust|abastec|[aá]lcool|[oó]leo|arla|aditivo|calibra/i.test(texto);
     }
 
     function normalizarChaveLogo(categoria = "") {
       const c = String(categoria).toLowerCase();
+      if (c.includes("trabalho")) return "outrostrabalho";
       if (/spotify|netflix|prime video|disney|hbo|deezer|globoplay|youtube premium|assinatura|streaming|mensalidade|icloud|google one/.test(c)) return "assinatura";
       if (c.includes("uber")) return "uber";
       if (c.includes("99")) return "99";
@@ -61,8 +76,9 @@
       if (c.includes("shopee")) return "shopee";
       if (c.includes("amazon")) return "amazon";
       if (c.includes("entrega")) return "entregas";
+      if (/^pix\b|pix pessoal|presente|empr[eé]st/.test(c)) return "pix";
       if (c.includes("posto") || c.includes("combust") || c.includes("gasolina") || c.includes("etanol") || c.includes("diesel") || c.includes("gnv")) return "posto";
-      if (c.includes("restaurante") || c.includes("lanche") || c.includes("almo")) return "restaurante";
+      if (c.includes("restaurante") || c.includes("lanche") || c.includes("almo") || c.includes("padaria") || c.includes("pão") || c.includes("pães") || c.includes("sorvete") || c.includes("pizza") || c.includes("açaí")) return "restaurante";
       if (c.includes("oficina") || c.includes("peça") || c.includes("mecân")) return "oficina";
       if (c.includes("carro") || c.includes("parcela") || c.includes("financiamento")) return "carro";
       if (c.includes("seguro") || c.includes("ipva") || c.includes("licenciamento") || c.includes("documento")) return "seguro";
@@ -70,7 +86,7 @@
       if (c.includes("supermercado") || c.includes("compras do mês")) return "supermercado";
       if (c.includes("mercado") || c.includes("conveni")) return "mercado";
       if (c.includes("moradia") || c.includes("casa") || c.includes("aluguel") || c.includes("conta de luz") || c.includes("conta de água") || c.includes("condomínio")) return "moradia";
-      if (c.includes("saúde") || c.includes("saude") || c.includes("farmácia") || c.includes("farmacia") || c.includes("médic")) return "saude";
+      if (c.includes("veterin") || c.includes("castra") || c.includes("saúde") || c.includes("saude") || c.includes("farmácia") || c.includes("farmacia") || c.includes("médic")) return "saude";
       if (c.includes("lazer") || c.includes("diversão") || c.includes("cinema")) return "lazer";
       if (c.includes("educa") || c.includes("curso")) return "educacao";
       if (c.includes("vestu") || c.includes("roupa") || c.includes("pessoal")) return "vestuario";
@@ -204,6 +220,20 @@
           return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-label="Saúde">
             <rect width="24" height="24" rx="5" fill="#e11d48"/>
             <path d="M12 6v12M6 12h12" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>`;
+
+        case "pix":
+          return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-label="Pix pessoal">
+            <rect width="24" height="24" rx="5" fill="#0d9488"/>
+            <path d="M12 4.8l7.2 7.2-7.2 7.2L4.8 12 12 4.8Z" stroke="#ffffff" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M9.2 12h5.6" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>`;
+
+        case "outrostrabalho":
+          return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-label="Outros do trabalho">
+            <rect width="24" height="24" rx="5" fill="#0284c7"/>
+            <rect x="5" y="8.5" width="14" height="10" rx="1.6" stroke="#ffffff" stroke-width="1.8"/>
+            <path d="M9.5 8.5V7a1.5 1.5 0 0 1 1.5-1.5h2A1.5 1.5 0 0 1 14.5 7v1.5M5 12.8h14" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round"/>
           </svg>`;
 
         case "lazer":
