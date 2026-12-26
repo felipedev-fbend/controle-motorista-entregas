@@ -26,7 +26,7 @@
       },
     };
   </script>
-  <link rel="stylesheet" href="assets/css/styles.css?v=20261216" />
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261226" />
 </head>
 <body class="min-h-screen antialiased selection:bg-emerald-500/20 selection:text-emerald-500">
   <div id="app" class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
@@ -129,10 +129,14 @@
           <div id="kpiSaldo" class="mt-3 font-mono text-4xl font-extrabold tracking-tight tabular-nums text-emerald-500 sm:text-5xl">R$ 0,00</div>
           <p id="kpiSaldoStatus" class="mt-1 text-xs text-[var(--text-muted)]">O que sobra no bolso depois de todos os gastos</p>
         </div>
-        <div class="grid grid-cols-1 gap-2 sm:min-w-[24rem] sm:grid-cols-3 sm:text-right">
+        <div class="grid grid-cols-1 gap-2 sm:min-w-[30rem] sm:grid-cols-4 sm:text-right">
           <div class="flex items-center justify-between rounded-lg bg-[var(--bg-muted)] px-3 py-2 sm:block">
-            <p class="text-[11px] text-[var(--text-muted)]">Ganhos</p>
+            <p class="text-[11px] text-[var(--text-muted)]">Ganhos do trabalho</p>
             <p id="saldoGanhos" class="font-mono text-sm font-semibold tabular-nums text-emerald-500">R$ 0,00</p>
+          </div>
+          <div class="flex items-center justify-between rounded-lg bg-[var(--bg-muted)] px-3 py-2 sm:block">
+            <p class="text-[11px] text-[var(--text-muted)]">+ Entradas pessoais</p>
+            <p id="saldoEntradas" class="font-mono text-sm font-semibold tabular-nums text-teal-500">R$ 0,00</p>
           </div>
           <div class="flex items-center justify-between rounded-lg bg-[var(--bg-muted)] px-3 py-2 sm:block">
             <p class="text-[11px] text-[var(--text-muted)]">− Trabalho</p>
@@ -150,7 +154,7 @@
     <section class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <div class="shadcn-card p-5">
         <div class="flex items-center justify-between">
-          <span class="text-xs font-medium uppercase tracking-wider text-[var(--text-secondary)]">Ganhos</span>
+          <span class="text-xs font-medium uppercase tracking-wider text-[var(--text-secondary)]">Ganhos do Trabalho</span>
           <span class="inline-flex h-7 w-7 items-center justify-center rounded-md bg-emerald-500/15 text-emerald-500">
             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17" /><polyline points="16 7 22 7 22 13" /></svg>
           </span>
@@ -197,7 +201,7 @@
         <div class="mb-4 flex items-center justify-between">
           <div>
             <h2 class="text-base font-semibold tracking-tight">Novo Lançamento</h2>
-            <p class="text-xs text-[var(--text-secondary)]">Data e hora registradas automaticamente no envio.</p>
+            <p class="text-xs text-[var(--text-secondary)]">Lançando depois? Ajuste a data para o dia real do gasto.</p>
           </div>
           <span id="activeBadge" class="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-500">
             <span id="activeBadgeIcon"></span>
@@ -226,17 +230,18 @@
             <label id="categoryLabel" class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Origem do Ganho</label>
             <div id="categoryGrid" class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3"></div>
             <select id="categorySelect" class="sr-only"></select>
-            <input id="categoryCustomInput" type="text" maxlength="60" oninput="handleCustomCategoryInput(this)" placeholder="Não está na lista? Digite aqui (ex.: Spotify, Barbeiro...)" class="shadcn-input mt-2 w-full px-3 py-2 text-xs" />
+            <input id="categoryCustomInput" type="text" maxlength="60" list="categorySuggestions" autocomplete="off" oninput="handleCustomCategoryInput(this)" placeholder="Não está na lista? Digite aqui (ex.: Spotify, Barbeiro...)" class="shadcn-input mt-2 w-full px-3 py-2 text-xs" />
+            <datalist id="categorySuggestions"></datalist>
           </div>
 
-          <!-- Âmbito do gasto: Trabalho x Pessoal -->
-          <div id="ambitoBox" class="hidden">
-            <label class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Esse gasto é de…</label>
+          <!-- Âmbito: Trabalho x Pessoal (gastos e ganhos) -->
+          <div id="ambitoBox">
+            <label id="ambitoLabel" class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Esse dinheiro veio de…</label>
             <div class="grid grid-cols-2 gap-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--bg-muted)] p-1">
               <button type="button" id="btnAmbitoTrabalho" onclick="setFormAmbito('Trabalho')">Trabalho</button>
               <button type="button" id="btnAmbitoPessoal" onclick="setFormAmbito('Pessoal')">Pessoal</button>
             </div>
-            <p class="mt-1 text-[11px] text-[var(--text-muted)]">Trabalho: o que você gasta para rodar (combustível, carro, celular). Pessoal: sua vida fora do trabalho.</p>
+            <p id="ambitoHelp" class="mt-1 text-[11px] text-[var(--text-muted)]">Trabalho: corridas e entregas. Pessoal: pix da família, presente, empréstimo recebido (entra no saldo, mas não no lucro do trabalho).</p>
           </div>
 
           <!-- Quick Chips for Gasto -->
@@ -262,6 +267,7 @@
           <div>
             <label id="descLabel" for="descInput" class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Descrição da Rota / Corrida</label>
             <input id="descInput" type="text" required oninput="suggestCategoryFromDescription(this.value)" placeholder="Ex.: Rota Zona Oeste / Corrida Centro" class="shadcn-input w-full px-3 py-2 text-sm" />
+            <p id="categoryHint" class="mt-1.5 hidden rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-500"></p>
           </div>
 
           <!-- Amount & DateTime -->
@@ -272,13 +278,13 @@
             </div>
 
             <div>
-              <div class="mb-1.5 flex items-center justify-between">
-                <label for="dateTimeInput" class="text-xs font-medium text-[var(--text-secondary)]">Data e Hora</label>
-                <button type="button" onclick="setNowDateTime()" class="text-[11px] font-medium underline underline-offset-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
-                  Agora
-                </button>
-              </div>
+              <label for="dateTimeInput" class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Data e Hora</label>
               <input id="dateTimeInput" type="datetime-local" step="1" required class="shadcn-input w-full px-2.5 py-2 font-mono text-xs tabular-nums" />
+              <div class="mt-1.5 flex gap-1.5">
+                <button type="button" onclick="setDateOffset(2)" class="shadcn-btn bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px]">Anteontem</button>
+                <button type="button" onclick="setDateOffset(1)" class="shadcn-btn bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px]">Ontem</button>
+                <button type="button" onclick="setNowDateTime()" class="shadcn-btn bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px]">Agora</button>
+              </div>
             </div>
           </div>
 
@@ -417,10 +423,10 @@
             </div>
             <input id="editCategoryCustom" type="text" maxlength="60" oninput="updateEditCategoryPreview()" placeholder="Digite o tipo (ex.: Spotify)" class="shadcn-input mt-2 hidden w-full px-3 py-2 text-sm" />
             <div id="editAmbitoBox" class="mt-2">
-              <label for="editAmbito" class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Gasto de</label>
+              <label id="editAmbitoLabel" for="editAmbito" class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Gasto de</label>
               <select id="editAmbito" class="shadcn-input w-full px-3 py-2 text-sm">
                 <option value="Trabalho">Trabalho</option>
-                <option value="Pessoal">Pessoal</option>
+                <option id="editAmbitoPessoalOpt" value="Pessoal">Pessoal</option>
               </select>
             </div>
           </div>
@@ -475,6 +481,16 @@
         </div>
 
         <div>
+          <label for="tokenInput" class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Senha de acesso da planilha</label>
+          <div class="flex gap-2">
+            <input id="tokenInput" type="password" autocomplete="off" placeholder="A mesma senha definida na planilha" class="shadcn-input w-full px-3 py-2 font-mono text-xs" />
+            <button type="button" onclick="saveToken()" class="shrink-0 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500">Salvar senha</button>
+          </div>
+          <p id="protectionStatus" class="mt-1.5 text-[11px] text-[var(--text-muted)]"></p>
+          <p class="mt-1 text-[11px] text-[var(--text-muted)]">Defina a senha na planilha em <b>Controle Financeiro › Definir senha de acesso</b> e digite a mesma aqui, uma vez em cada aparelho. Ela fica só neste navegador.</p>
+        </div>
+
+        <div>
           <div class="mb-1.5 flex items-center justify-between">
             <span class="text-xs font-medium text-[var(--text-secondary)]">Código do Apps Script (<code class="font-mono">apps-script/Code.gs</code>): Extensões › Apps Script › colar › Implantar como App da Web (acesso: Qualquer pessoa)</span>
             <button type="button" onclick="copyAppsScriptCode()" class="shadcn-btn px-2.5 py-1 text-xs font-medium">Copiar Código</button>
@@ -486,9 +502,9 @@
   </div>
 
 
-  <script src="assets/js/config.js?v=20261216"></script>
-  <script src="assets/js/utils.js?v=20261216"></script>
-  <script src="assets/js/logos.js?v=20261216"></script>
-  <script src="assets/js/app.js?v=20261216"></script>
+  <script src="assets/js/config.js?v=20261226"></script>
+  <script src="assets/js/utils.js?v=20261226"></script>
+  <script src="assets/js/logos.js?v=20261226"></script>
+  <script src="assets/js/app.js?v=20261226"></script>
 </body>
 </html>
