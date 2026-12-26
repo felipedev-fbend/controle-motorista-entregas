@@ -26,7 +26,7 @@
       },
     };
   </script>
-  <link rel="stylesheet" href="assets/css/styles.css?v=20261226" />
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261226b" />
 </head>
 <body class="min-h-screen antialiased selection:bg-emerald-500/20 selection:text-emerald-500">
   <div id="app" class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
@@ -347,7 +347,7 @@
     </div>
 
     <!-- Transactions History Table / Cards -->
-    <section class="shadcn-card mt-6 p-5">
+    <section id="historySection" class="shadcn-card mt-6 scroll-mt-4 p-5">
       <div class="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <h2 class="text-base font-semibold tracking-tight">Histórico de Lançamentos</h2>
@@ -361,7 +361,7 @@
             <button onclick="setFilterType('GastoTrabalho')" id="filterGastoTrabalho" class="rounded-md px-2.5 py-1 font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]">Gastos trabalho</button>
             <button onclick="setFilterType('GastoPessoal')" id="filterGastoPessoal" class="rounded-md px-2.5 py-1 font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]">Gastos pessoais</button>
           </div>
-          <input id="searchInput" type="text" oninput="renderHistory()" placeholder="Buscar origem, item ou estabelecimento..." class="shadcn-input w-full px-3 py-1.5 text-xs sm:w-60" />
+          <input id="searchInput" type="text" oninput="onSearchInput()" placeholder="Buscar origem, item ou estabelecimento..." class="shadcn-input w-full px-3 py-1.5 text-xs sm:w-60" />
           <button onclick="exportCSV()" title="Baixar os lançamentos filtrados em CSV" class="shadcn-btn inline-flex items-center gap-1.5 bg-[var(--bg-card)] px-3 py-1.5 text-xs font-medium">
             <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
             <span>Exportar CSV</span>
@@ -384,6 +384,7 @@
           <tbody id="historyBody" class="divide-y divide-[var(--border-color)] text-sm"></tbody>
         </table>
       </div>
+      <div id="historyPagination" class="mt-4 flex flex-col items-center justify-between gap-3 border-t border-[var(--border-color)] pt-4 sm:flex-row"></div>
     </section>
   </div>
 
@@ -502,9 +503,9 @@
   </div>
 
 
-  <script src="assets/js/config.js?v=20261226"></script>
-  <script src="assets/js/utils.js?v=20261226"></script>
-  <script src="assets/js/logos.js?v=20261226"></script>
-  <script src="assets/js/app.js?v=20261226"></script>
+  <script src="assets/js/config.js?v=20261226b"></script>
+  <script src="assets/js/utils.js?v=20261226b"></script>
+  <script src="assets/js/logos.js?v=20261226b"></script>
+  <script src="assets/js/app.js?v=20261226b"></script>
 </body>
 </html>
